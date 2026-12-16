@@ -30,3 +30,8 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{p
 .disco{display:inline-block;border-radius:4px;padding:1px 6px;margin-right:3px;font:700 14px var(--disp);color:#fff;background:#666;border:1px solid #888;margin-bottom:2px}
 #aviso{display:none;border-color:var(--acc)}
 #nav:empty{display:none}
+.ver-foto{padding:0;border:0;background:none;border-radius:50%;flex:none}.ver-foto img{display:block}
+dialog.grande{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:12px;width:min(92vw,420px);text-align:center}
+dialog.grande::backdrop{background:rgba(0,0,0,.75)}
+dialog.grande img{width:100%;max-height:70vh;object-fit:contain;border-radius:8px;display:block;margin-bottom:8px}
+dialog.grande b{display:block;margin-bottom:8px}
