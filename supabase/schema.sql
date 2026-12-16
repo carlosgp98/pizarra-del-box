@@ -12,7 +12,8 @@ create table public.entrenos (
   fecha date not null,
   titulo text not null check (char_length(titulo) <= 100),
   texto text not null check (char_length(texto) <= 5000),
-  tiene_foto boolean not null default false
+  tiene_foto boolean not null default false,
+  puntua text not null default '' check (char_length(puntua) <= 30)
 );
 create table public.fotos (
   entreno_id uuid primary key references public.entrenos (id) on delete cascade,

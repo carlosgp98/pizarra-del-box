@@ -53,28 +53,30 @@ async function leerPizarra(file){
  try{foto=await reducir(file,1400,230000)}catch(e){return avisar('No puedo abrir esa imagen. Prueba con una foto JPG o PNG.')}
  const b=borrador={fecha:dia,titulo:'',texto:'',foto,leyendo:true};pintar();
  try{const {data,error}=await sb.functions.invoke('leer-pizarra',{body:{imagen:foto.split(',')[1]}});
-  if(error)throw error;b.titulo=data.titulo||'';b.texto=data.texto||'';
+  if(error)throw error;b.titulo=data.titulo||'';b.texto=data.texto||'';b.puntua=PUNTUA[data.puntua]?data.puntua:'';
   if(!b.texto)avisar('No he encontrado un entreno en la foto. Escríbelo a mano o sube otra.')}
  catch(e){console.error(e);avisar('No se ha podido leer la foto. Puedes escribirlo a mano.')}
  b.leyendo=false;if(borrador===b)pintar()}
+const PUNTUA={'Tiempo':'Tu tiempo: 12:34','Rondas + reps':'Rondas y reps: 8 + 5','Repeticiones':'Tus reps: 120','Peso (kg)':'Tu peso: 70 kg','Calorías':'Tus calorías: 85','Distancia':'Tu distancia: 2000 m','Sin puntuación':'Nota opcional: hecho, RX, escalado…'};
 function editor(){const b=borrador;
+ const pt=h('select',{id:'pt',onchange:()=>b.puntua=pt.value},h('option',{value:''},'Sin indicar'),Object.keys(PUNTUA).map(k=>h('option',{value:k,selected:b.puntua===k},k)));
  const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>b.texto=x.value}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
  const ok=h('button',{className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');ok.disabled=true;
-  const fila={fecha:b.fecha,titulo:b.titulo.trim()||'Entreno',texto:b.texto,tiene_foto:!!(b.foto||b.teniaFoto)};
+  const fila={fecha:b.fecha,titulo:b.titulo.trim()||'Entreno',texto:b.texto,puntua:b.puntua||'',tiene_foto:!!(b.foto||b.teniaFoto)};
   try{const w=await q((b.id?sb.from('entrenos').update(fila).eq('id',b.id):sb.from('entrenos').insert(fila)).select().single());
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
    dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
- return h('div',{className:'card'},h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
+ return h('div',{className:'card'},h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),campo('Se puntúa',pt),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
 const parejas=new Map();
 const nombreDe=id=>atletas.find(a=>a.id===id)?.nombre||'alguien que ya no está';
 function selectorPareja(w){const s=h('select',{id:'c'+w.id,'aria-label':'Individual o en pareja',onchange:()=>parejas.set(w.id,s.value)},h('option',{value:''},'Individual'),atletasBox().filter(a=>a.id!==yo).map(a=>h('option',{value:a.id,selected:parejas.get(w.id)===a.id},'En pareja con '+a.nombre)));return s}
 function tarjeta(w){
- const hueco=h('div'),res=h('input',{id:'r'+w.id,maxLength:60,placeholder:'Tu marca: 12:34, 8 rondas, 70 kg…'});
- return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),
+ const hueco=h('div'),res=h('input',{id:'r'+w.id,maxLength:60,placeholder:PUNTUA[w.puntua]||'Tu marca: 12:34, 8 rondas, 70 kg…'});
+ return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),w.puntua&&h('p',{},'🎯 Se puntúa: ',h('b',{},w.puntua)),
   w.tiene_foto&&h('button',{onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),hueco,
   selectorPareja(w),
   h('div',{className:'row'},h('div',{className:'grow'},res),h('button',{className:'pri',onclick:()=>{const con=parejas.get(w.id)||null,v=res.value.trim()||(con?'Hecho':'');if(!v)return;res.value='';parejas.delete(w.id);$('c'+w.id).value='';hacer(sb.from('marcas').insert({tipo:'dia',nombre:w.titulo,valor:v,fecha:w.fecha,companero:con}),'Marca guardada en tu perfil.')}},'Guardar')),
-  h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
+  h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
    me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()})))}
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
 function subir(){return h('div',{className:'row',style:'margin-bottom:12px'},archivo('Subir foto de la pizarra',leerPizarra,'pri'),h('button',{onclick:()=>{borrador={fecha:dia,titulo:'',texto:''};pintar()}},'Escribir a mano'))}
