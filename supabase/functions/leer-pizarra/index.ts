@@ -8,11 +8,18 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+const PUNTUA = ['Tiempo', 'Rondas + reps', 'Repeticiones', 'Peso (kg)', 'Calorías', 'Distancia', 'Sin puntuación'];
+
 const INSTRUCCIONES =
-  'La imagen es la pizarra de una clase de CrossFit. Transcribe el entreno en español, sin inventar nada. ' +
+  'La imagen es la pizarra de una clase de CrossFit. Transcribe en español SOLO la programación del entreno ' +
+  '(calentamiento, fuerza, técnica, WOD), sin inventar nada. IGNORA por completo lo que se refiera a personas: ' +
+  'nombres, apodos, iniciales, listas de asistentes, tiempos, rondas, pesos levantados, rankings y cualquier ' +
+  'resultado apuntado. Conserva los pesos y tiempos prescritos por el entreno (RX, escalado, time cap). ' +
   'Mantén abreviaturas (AMRAP, EMOM, RM, T2B...). Si algo no se lee, escribe [?]. ' +
-  'Responde solo con JSON: {"titulo":"nombre corto de la sesión","texto":"bloques separados por líneas en blanco"}. ' +
-  'Si no es una pizarra de entreno, deja ambos vacíos.';
+  'Deduce además qué se puntúa en el WOD principal según su formato (For time: Tiempo; AMRAP: Rondas + reps; ' +
+  'búsqueda de RM: Peso (kg); etc.). Responde solo con JSON: {"titulo":"nombre corto de la sesión",' +
+  `"texto":"bloques separados por líneas en blanco","puntua":"uno de: ${PUNTUA.join(', ')}"}. ` +
+  'Si no es una pizarra de entreno, deja los tres vacíos.';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -54,7 +61,7 @@ Deno.serve(async (req) => {
   const texto = res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
   try {
     const d = JSON.parse(texto.slice(texto.indexOf('{'), texto.lastIndexOf('}') + 1));
-    return json({ titulo: String(d.titulo ?? '').slice(0, 100), texto: String(d.texto ?? '').slice(0, 5000) });
+    return json({ titulo: String(d.titulo ?? '').slice(0, 100), texto: String(d.texto ?? '').slice(0, 5000), puntua: PUNTUA.includes(d.puntua) ? d.puntua : '' });
   } catch {
     return json({ error: 'Respuesta no válida' }, 502);
   }

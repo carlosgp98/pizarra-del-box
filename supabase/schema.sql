@@ -12,7 +12,8 @@ create table public.entrenos (
   fecha date not null,
   titulo text not null check (char_length(titulo) <= 100),
   texto text not null check (char_length(texto) <= 5000),
-  tiene_foto boolean not null default false
+  tiene_foto boolean not null default false,
+  puntua text not null default '' check (char_length(puntua) <= 30)
 );
 create table public.fotos (
   entreno_id uuid primary key references public.entrenos (id) on delete cascade,
@@ -21,11 +22,15 @@ create table public.fotos (
 create table public.marcas (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references public.perfiles (id) on delete cascade,
-  tipo text not null check (tipo in ('rm', 'dia')),
+  tipo text not null check (tipo in ('rm', 'dia', 'asistencia')),
   nombre text not null check (char_length(nombre) <= 100),
   valor text not null check (char_length(valor) <= 60),
-  fecha date not null
+  fecha date not null,
+  companero uuid references public.perfiles (id) on delete set null check (companero <> user_id)
 );
+
+-- Una asistencia por persona y día
+create unique index una_asistencia_al_dia on public.marcas (user_id, fecha) where tipo = 'asistencia';
 
 create function public.activo() returns boolean
 language sql stable security definer set search_path = '' as $$
