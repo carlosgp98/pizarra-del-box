@@ -23,6 +23,7 @@ async function recargar(){
     q(sb.from('perfiles').select('*').order('nombre')),
     q(sb.from('entrenos').select('*').order('fecha',{ascending:false}).limit(1000)),
     q(sb.from('marcas').select('*').eq('user_id',visto||yo))]);
+   if(tab==='tab')todas=await datosTablon();
   }
  }catch(e){fallo(e)}
  pintar()}
@@ -120,7 +121,41 @@ function vBox(){
   me.es_admin&&pendientes.length&&[h('h2',{},'Pendientes de aprobar'),pendientes.map(a=>h('div',{className:'card row'},h('b',{className:'grow'},a.nombre),h('button',{className:'pri',onclick:()=>cambiar(a.id,{aprobado:true},a.nombre+' ya puede entrar.')},'Aprobar'),botonBorrar('Rechazar',async()=>{await q(sb.rpc('eliminar_usuario',{objetivo:a.id}));await recargar()})))],
   h('h2',{},'Atletas del box'),atletas.filter(a=>a.aprobado).map(a=>h('div',{className:'card row'},foto(a),h('b',{className:'grow'},a.nombre+(a.es_admin?' (admin)':'')),a.id!==yo&&h('button',{onclick:()=>ver(a.id)},me.es_admin?'Gestionar':'Ver marcas')))]}
 
-const VISTAS={hoy:['Hoy',vHoy],cal:['Calendario',vCal],rm:['Mis marcas',vRMs],box:['Box',vBox]};
+/* ---- tablón semanal ---- */
+let semana=0;
+function rango(){const h0=new Date();h0.setHours(12,0,0,0);const l=new Date(h0);l.setDate(h0.getDate()-(h0.getDay()+6)%7+semana*7);const d=new Date(l);d.setDate(l.getDate()+6);return[iso(l),iso(d)]}
+function resumen(lista,todas,ini,fin){
+ const en=m=>m.fecha>=ini&&m.fecha<=fin;
+ const asistencia=lista.map(a=>({a,n:new Set(todas.filter(m=>m.uid===a.id&&m.tipo!=='rm'&&en(m)).map(m=>m.fecha)).size})).filter(x=>x.n).sort((x,y)=>y.n-x.n);
+ const mejores=new Map();
+ for(const m of todas)if(m.tipo==='rm'&&en(m)){const k=m.uid+'|'+m.nombre+'|'+m.fecha;if(!mejores.has(k)||Number(m.valor)>Number(mejores.get(k).valor))mejores.set(k,m)}
+ const rms=[...mejores.values()].map(m=>{const antes=todas.filter(x=>x.tipo==='rm'&&x.uid===m.uid&&x.nombre===m.nombre&&x.fecha<m.fecha).map(x=>Number(x.valor));
+  return{a:lista.find(a=>a.id===m.uid),m,mejora:antes.length?Number(m.valor)-Math.max(...antes):null}}).filter(x=>x.a).sort((x,y)=>y.m.fecha.localeCompare(x.m.fecha));
+ return{asistencia,rms}}
+function logros({asistencia,rms}){const out=[];
+ if(asistencia.length){const max=asistencia[0].n;out.push(['🏆','Más asistencias',asistencia.filter(x=>x.n===max).map(x=>x.a.nombre).join(', '),max+(max===1?' día':' días')])}
+ const constantes=asistencia.filter(x=>x.n>=4);if(constantes.length)out.push(['🔥','Constancia: 4 días o más',constantes.map(x=>x.a.nombre).join(', '),''])
+ const sube=rms.filter(x=>x.mejora>0).sort((x,y)=>y.mejora-x.mejora)[0];if(sube)out.push(['🚀','Mayor subida de RM',sube.a.nombre,'+'+sube.mejora+' kg en '+sube.m.nombre]);
+ return out}
+function vTablon(){
+ const [ini,fin]=rango(),corta=f=>new Date(f+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+ const r=resumen(atletasBox(),todas,ini,fin),l=logros(r);
+ const mover=k=>()=>{semana+=k;cargarTablon()};
+ return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Semana anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},corta(ini)+' – '+corta(fin)),h('button',{onclick:mover(1),disabled:semana>=0,'aria-label':'Semana siguiente'},'›')),
+  semana===0&&botonAsistencia(),
+  h('h2',{},'Logros'),l.length?l.map(([ico,t,quien,det])=>h('div',{className:'card row'},h('span',{style:'font-size:30px','aria-hidden':'true'},ico),h('div',{className:'grow'},h('div',{className:'mut'},t),h('h3',{},quien),det&&h('div',{},det)))):h('p',{className:'mut'},'Todavía no hay logros esta semana.'),
+  h('h2',{},'Nuevos RM'),r.rms.length?r.rms.map(x=>h('div',{className:'card'},h('b',{},x.a.nombre),' · '+x.m.nombre+' '+x.m.valor+' kg',h('div',{className:'mut'},bonita(x.m.fecha)+(x.mejora===null?' · primer registro':x.mejora>0?' · mejora de '+x.mejora+' kg':'')))):h('p',{className:'mut'},'Nadie ha subido un RM esta semana.'),
+  h('h2',{},'Asistencia'),r.asistencia.length?h('div',{className:'card'},h('table',{},r.asistencia.map(x=>h('tr',{},h('td',{},x.a.nombre),h('td',{style:'text-align:right'},x.n+(x.n===1?' día':' días')))))):h('p',{className:'mut'},'Sin asistencias apuntadas.')]}
+let todas=[];
+const atletasBox=()=>atletas.filter(a=>a.aprobado);
+async function cargarTablon(){await recargar()}
+async function datosTablon(){const [ini,fin]=rango();
+ const [rm,dias]=await Promise.all([q(sb.from('marcas').select('*').eq('tipo','rm').order('fecha',{ascending:false}).limit(1000)),
+  q(sb.from('marcas').select('*').neq('tipo','rm').gte('fecha',ini).lte('fecha',fin).limit(1000))]);
+ return [...rm,...dias].map(m=>({...m,uid:m.user_id}))}
+function botonAsistencia(){const f=iso(new Date()),mia=todas.find(m=>m.uid===yo&&m.tipo==='asistencia'&&m.fecha===f);
+ return h('button',{className:mia?'':'pri',style:'width:100%;margin-bottom:12px',onclick:e=>{e.target.disabled=true;hacer(mia?sb.from('marcas').delete().eq('id',mia.id):sb.from('marcas').insert({tipo:'asistencia',nombre:'Asistencia',valor:'1',fecha:f}))}},mia?'✓ Apuntado hoy (pulsa para quitar)':'Hoy he entrenado')}
+const VISTAS={hoy:['Hoy',vHoy],cal:['Calendario',vCal],rm:['Mis marcas',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
  if(!yo)return vAcceso();
@@ -129,7 +164,7 @@ function contenido(){
 function pintar(){const activo=document.activeElement?.id,y=scrollY;
  const escrito=[...$('vista').querySelectorAll('input[id^="r"],input[id^="a"]')].map(i=>[i.id,i.value]);
  $('vista').replaceChildren(...[contenido()].flat(3).filter(Boolean));
- $('nav').replaceChildren(...(me?.aprobado?Object.entries(VISTAS).map(([k,[t]])=>h('button',{'aria-current':k===tab?'page':'false',onclick:()=>{tab=k;borrador=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}},t)):[]));
+ $('nav').replaceChildren(...(me?.aprobado?Object.entries(VISTAS).map(([k,[t]])=>h('button',{'aria-current':k===tab?'page':'false',onclick:()=>{tab=k;semana=0;borrador=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}},t)):[]));
  escrito.forEach(([i,v])=>{if($(i))$(i).value=v});
  if(activo)$(activo)?.focus({preventScroll:true});scrollTo(0,y)}
 

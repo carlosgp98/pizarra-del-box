@@ -1,7 +1,7 @@
 # pizarra-del-box
 Proyecto cerrado crossfit
 
-Web móvil: foto de la pizarra leída con IA, calendario de entrenos, RM, marcas y perfiles.
+Web móvil: foto de la pizarra leída con IA, calendario de entrenos, tablón semanal de logros, RM, marcas y perfiles.
 
 ## Archivos
 | Archivo | Qué es |

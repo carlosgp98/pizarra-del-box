@@ -35,3 +35,4 @@ dialog.grande{border:1px solid var(--line);border-radius:12px;background:var(--c
 dialog.grande::backdrop{background:rgba(0,0,0,.75)}
 dialog.grande img{width:100%;max-height:70vh;object-fit:contain;border-radius:8px;display:block;margin-bottom:8px}
 dialog.grande b{display:block;margin-bottom:8px}
+nav button{font-size:15px;padding-left:2px;padding-right:2px}
