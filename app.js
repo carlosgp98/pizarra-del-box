@@ -81,13 +81,21 @@ function vCal(){const y=mes.getFullYear(),m=mes.getMonth(),ini=(new Date(y,m,1).
  return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Mes anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},mes.toLocaleDateString('es-ES',{month:'long',year:'numeric'})),h('button',{onclick:mover(1),'aria-label':'Mes siguiente'},'›')),h('div',{className:'card'},g),h('h2',{},bonita(dia)),subir(),...(delDia(dia).length?delDia(dia).map(tarjeta):[h('p',{className:'mut'},'Sin entreno guardado este día.')])]}
 
 /* ---- marcas ---- */
-function discos(kg){let l=(kg-20)/2;const out=[];if(l<0)return[h('span',{className:'mut'},'menos que la barra')];
- for(const[p,c]of[[25,'#c9272d'],[20,'#1f5fbf'],[15,'#b88700'],[10,'#2c8a4b'],[5,'#666'],[2.5,'#666'],[1.25,'#666']])while(l>=p){out.push(h('span',{className:'disco',style:'background:'+c},String(p)));l-=p}
+let barra=20;try{if(localStorage.getItem('barra')==='15')barra=15}catch(e){}
+const DISCOS=[[20,'#1f5fbf','#fff'],[15,'#f2c200','#17191c'],[10,'#2c8a4b','#fff'],[5,'#111','#fff'],[2.5,'#666','#fff'],[1,'#a8e6a1','#17191c'],[.5,'#fff','#17191c']];
+function discos(kg){let l=(kg-barra)/2;const out=[];if(l<0)return[h('span',{className:'mut'},'menos que la barra')];
+ for(const[p,fondo,letra]of DISCOS)while(l>=p){out.push(h('span',{className:'disco',style:'background:'+fondo+';color:'+letra},String(p).replace('.',',')));l-=p}
  return out.length?out:[h('span',{className:'mut'},'solo barra')]}
-function porcentajes(kg){return h('div',{hidden:true},h('div',{className:'mut'},'Discos por lado, barra de 20 kg'),h('table',{},[95,90,85,80,75,70,60].map(p=>{const k=Math.round(kg*p/100/2.5)*2.5;return h('tr',{},h('td',{},p+'%'),h('td',{},k+' kg'),h('td',{},discos(k)))})))}
+function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table');
+ const botones=[20,15].map(b=>h('button',{onclick:()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}},'Barra '+b+' kg'));
+ botones.forEach((e,i)=>{const sel=[20,15][i]===barra;e.className=sel?'pri':'';e.setAttribute('aria-pressed',sel)});
+ titulo.textContent='Discos por lado, barra de '+barra+' kg';
+ cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},p+'%'),h('td',{},k+' kg'),h('td',{},discos(k)))}));
+ return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
+const abiertos=new Set();
 function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha)),dias=marcas.filter(x=>x.tipo==='dia').sort((a,b)=>b.fecha.localeCompare(a.fecha));
  const quitar=x=>(x.user_id===yo||me.es_admin)&&h('button',{'aria-label':'Borrar marca',onclick:()=>hacer(sb.from('marcas').delete().eq('id',x.id))},'✕');
- return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=porcentajes(Number(r.valor));return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},r.valor+' kg'),quitar(r)),h('button',{onclick:()=>c.hidden=!c.hidden},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.'),
+ return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=porcentajes(Number(r.valor));c.hidden=!abiertos.has(r.id);return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},r.valor+' kg'),quitar(r)),h('button',{onclick:()=>{c.hidden=!c.hidden;c.hidden?abiertos.delete(r.id):abiertos.add(r.id)}},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.'),
   h('h2',{},'Marcas del día'),dias.length?dias.map(d=>h('div',{className:'card row'},h('div',{className:'grow'},h('b',{},d.valor),h('div',{className:'mut'},d.nombre+' · '+bonita(d.fecha))),quitar(d))):h('p',{className:'mut'},'Guarda tu resultado desde cualquier entreno.')]}
 let nRM='Back squat',vRM='';
 function vRMs(){const s=h('select',{id:'mv',onchange:()=>nRM=s.value},['Back squat','Front squat','Overhead squat','Deadlift','Clean','Clean & jerk','Snatch','Strict press','Push press','Bench press','Thruster'].map(m=>h('option',{value:m,selected:m===nRM},m)));
