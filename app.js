@@ -133,19 +133,25 @@ function resumen(lista,todas,ini,fin){
   return{a:lista.find(a=>a.id===m.uid),m,mejora:antes.length?Number(m.valor)-Math.max(...antes):null}}).filter(x=>x.a).sort((x,y)=>y.m.fecha.localeCompare(x.m.fecha));
  return{asistencia,rms}}
 function logros({asistencia,rms}){const out=[];
- if(asistencia.length){const max=asistencia[0].n;out.push(['🏆','Más asistencias',asistencia.filter(x=>x.n===max).map(x=>x.a.nombre).join(', '),max+(max===1?' día':' días')])}
- const constantes=asistencia.filter(x=>x.n>=4);if(constantes.length)out.push(['🔥','Constancia: 4 días o más',constantes.map(x=>x.a.nombre).join(', '),''])
- const sube=rms.filter(x=>x.mejora>0).sort((x,y)=>y.mejora-x.mejora)[0];if(sube)out.push(['🚀','Mayor subida de RM',sube.a.nombre,'+'+sube.mejora+' kg en '+sube.m.nombre]);
+ if(asistencia.length){const max=asistencia[0].n;out.push(['🏠','Vive en el box',asistencia.filter(x=>x.n===max).map(x=>x.a),max+(max===1?' día':' días')+' esta semana'])}
+ const constantes=asistencia.filter(x=>x.n>=4);if(constantes.length)out.push(['🔥','En racha',constantes.map(x=>x.a),'4 días o más'])
+ const sube=rms.filter(x=>x.mejora>0).sort((x,y)=>y.mejora-x.mejora)[0];if(sube)out.push(['🚀','El subidón',[sube.a],'+'+sube.mejora+' kg en '+sube.m.nombre])
  return out}
+const nombres=l=>l.map(a=>a.nombre).join(', ');
+function podio(as){const top=as.slice(0,3),puesto=x=>1+as.filter(y=>y.n>x.n).length;
+ return h('div',{className:'podio'},[top[1],top[0],top[2]].filter(Boolean).map(x=>{const p=Math.min(puesto(x),3);
+  return h('div',{className:'puesto p'+p},h('div',{className:'corona','aria-hidden':'true'},p===1?'👑':''),foto(x.a),h('b',{},x.a.nombre),h('div',{className:'peldano'},h('span',{},['🥇','🥈','🥉'][p-1]),h('small',{},x.n+(x.n===1?' día':' días'))))}))}
 function vTablon(){
  const [ini,fin]=rango(),corta=f=>new Date(f+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
  const r=resumen(atletasBox(),todas,ini,fin),l=logros(r);
- const mover=k=>()=>{semana+=k;cargarTablon()};
- return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Semana anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},corta(ini)+' – '+corta(fin)),h('button',{onclick:mover(1),disabled:semana>=0,'aria-label':'Semana siguiente'},'›')),
+ const mover=k=>()=>{semana+=k;cargarTablon()},vacio=t=>h('div',{className:'nota vacio'},t);
+ return [h('div',{className:'tb'},
+  h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Semana anterior'},'‹'),h('h2',{className:'grow rotulo'},semana===0?'¡Esta semana!':corta(ini)+' – '+corta(fin)),h('button',{onclick:mover(1),disabled:semana>=0,'aria-label':'Semana siguiente'},'›')),
   semana===0&&botonAsistencia(),
-  h('h2',{},'Logros'),l.length?l.map(([ico,t,quien,det])=>h('div',{className:'card row'},h('span',{style:'font-size:30px','aria-hidden':'true'},ico),h('div',{className:'grow'},h('div',{className:'mut'},t),h('h3',{},quien),det&&h('div',{},det)))):h('p',{className:'mut'},'Todavía no hay logros esta semana.'),
-  h('h2',{},'Nuevos RM'),r.rms.length?r.rms.map(x=>h('div',{className:'card'},h('b',{},x.a.nombre),' · '+x.m.nombre+' '+x.m.valor+' kg',h('div',{className:'mut'},bonita(x.m.fecha)+(x.mejora===null?' · primer registro':x.mejora>0?' · mejora de '+x.mejora+' kg':'')))):h('p',{className:'mut'},'Nadie ha subido un RM esta semana.'),
-  h('h2',{},'Asistencia'),r.asistencia.length?h('div',{className:'card'},h('table',{},r.asistencia.map(x=>h('tr',{},h('td',{},x.a.nombre),h('td',{style:'text-align:right'},x.n+(x.n===1?' día':' días')))))):h('p',{className:'mut'},'Sin asistencias apuntadas.')]}
+  h('h3',{className:'rotulo'},'El podio 💪'),r.asistencia.length?podio(r.asistencia):vacio('El podio está vacío… ¿quién estrena la semana? 👀'),
+  l.length>0&&h('h3',{className:'rotulo'},'Las medallas'),l.length>0&&h('div',{className:'corcho'},l.map(([ico,t,quienes,det])=>h('div',{className:'nota'},h('div',{className:'ico','aria-hidden':'true'},ico),h('div',{className:'rotulo'},t),h('div',{className:'caras'},quienes.map(foto)),h('b',{},nombres(quienes)),h('div',{},det)))),
+  h('h3',{className:'rotulo'},'¡Nuevos RM! 💥'),r.rms.length?r.rms.map(x=>h('div',{className:'grito'},foto(x.a),h('div',{className:'grow'},h('div',{},h('b',{},x.a.nombre),x.mejora>0?' ha reventado su marca: ':' ha apuntado ',h('b',{},x.m.valor+' kg'),' en '+x.m.nombre),h('small',{},bonita(x.m.fecha))),x.mejora>0&&h('span',{className:'pegatina'},'+'+x.mejora+' kg'))):vacio('Las barras están esperando. ¡A por ese RM! 🏋️'),
+  r.asistencia.length>0&&h('h3',{className:'rotulo'},'La pandilla'),r.asistencia.map(x=>h('div',{className:'grito'},foto(x.a),h('b',{className:'grow'},x.a.nombre),h('span',{'aria-label':x.n+(x.n===1?' día':' días')},'💪'.repeat(x.n)))))]}
 let todas=[];
 const atletasBox=()=>atletas.filter(a=>a.aprobado);
 async function cargarTablon(){await recargar()}
