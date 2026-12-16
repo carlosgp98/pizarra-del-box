@@ -24,7 +24,8 @@ create table public.marcas (
   tipo text not null check (tipo in ('rm', 'dia', 'asistencia')),
   nombre text not null check (char_length(nombre) <= 100),
   valor text not null check (char_length(valor) <= 60),
-  fecha date not null
+  fecha date not null,
+  companero uuid references public.perfiles (id) on delete set null check (companero <> user_id)
 );
 
 -- Una asistencia por persona y día

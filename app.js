@@ -22,7 +22,7 @@ async function recargar(){
    [atletas,entrenos,marcas]=await Promise.all([
     q(sb.from('perfiles').select('*').order('nombre')),
     q(sb.from('entrenos').select('*').order('fecha',{ascending:false}).limit(1000)),
-    q(sb.from('marcas').select('*').eq('user_id',visto||yo))]);
+    q(sb.from('marcas').select('*').or('user_id.eq.'+(visto||yo)+',companero.eq.'+(visto||yo)))]);
    if(tab==='tab')todas=await datosTablon();
   }
  }catch(e){fallo(e)}
@@ -65,11 +65,15 @@ function editor(){const b=borrador;
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
    dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
  return h('div',{className:'card'},h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
+const parejas=new Map();
+const nombreDe=id=>atletas.find(a=>a.id===id)?.nombre||'alguien que ya no está';
+function selectorPareja(w){const s=h('select',{id:'c'+w.id,'aria-label':'Individual o en pareja',onchange:()=>parejas.set(w.id,s.value)},h('option',{value:''},'Individual'),atletasBox().filter(a=>a.id!==yo).map(a=>h('option',{value:a.id,selected:parejas.get(w.id)===a.id},'En pareja con '+a.nombre)));return s}
 function tarjeta(w){
  const hueco=h('div'),res=h('input',{id:'r'+w.id,maxLength:60,placeholder:'Tu marca: 12:34, 8 rondas, 70 kg…'});
  return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),
   w.tiene_foto&&h('button',{onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),hueco,
-  h('div',{className:'row'},h('div',{className:'grow'},res),h('button',{className:'pri',onclick:()=>{const v=res.value.trim();if(!v)return;res.value='';hacer(sb.from('marcas').insert({tipo:'dia',nombre:w.titulo,valor:v,fecha:w.fecha}),'Marca guardada en tu perfil.')}},'Guardar')),
+  selectorPareja(w),
+  h('div',{className:'row'},h('div',{className:'grow'},res),h('button',{className:'pri',onclick:()=>{const con=parejas.get(w.id)||null,v=res.value.trim()||(con?'Hecho':'');if(!v)return;res.value='';parejas.delete(w.id);$('c'+w.id).value='';hacer(sb.from('marcas').insert({tipo:'dia',nombre:w.titulo,valor:v,fecha:w.fecha,companero:con}),'Marca guardada en tu perfil.')}},'Guardar')),
   h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
    me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()})))}
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
@@ -94,10 +98,11 @@ function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table
  cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},p+'%'),h('td',{},k+' kg'),h('td',{},discos(k)))}));
  return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
 const abiertos=new Set();
+const deQuien=()=>visto||yo;
 function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha)),dias=marcas.filter(x=>x.tipo==='dia').sort((a,b)=>b.fecha.localeCompare(a.fecha));
  const quitar=x=>(x.user_id===yo||me.es_admin)&&h('button',{'aria-label':'Borrar marca',onclick:()=>hacer(sb.from('marcas').delete().eq('id',x.id))},'✕');
  return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=porcentajes(Number(r.valor));c.hidden=!abiertos.has(r.id);return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},r.valor+' kg'),quitar(r)),h('button',{onclick:()=>{c.hidden=!c.hidden;c.hidden?abiertos.delete(r.id):abiertos.add(r.id)}},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.'),
-  h('h2',{},'Marcas del día'),dias.length?dias.map(d=>h('div',{className:'card row'},h('div',{className:'grow'},h('b',{},d.valor),h('div',{className:'mut'},d.nombre+' · '+bonita(d.fecha))),quitar(d))):h('p',{className:'mut'},'Guarda tu resultado desde cualquier entreno.')]}
+  h('h2',{},'Marcas del día'),dias.length?dias.map(d=>h('div',{className:'card row'},h('div',{className:'grow'},h('b',{},d.valor),h('div',{className:'mut'},d.nombre+' · '+bonita(d.fecha)),d.companero&&h('div',{},'🤝 En pareja con '+nombreDe(d.uid&&d.uid!==deQuien()?d.uid:d.user_id&&d.user_id!==deQuien()?d.user_id:d.companero))),quitar(d))):h('p',{className:'mut'},'Guarda tu resultado desde cualquier entreno.')]}
 let nRM='Back squat',vRM='';
 function vRMs(){const s=h('select',{id:'mv',onchange:()=>nRM=s.value},['Back squat','Front squat','Overhead squat','Deadlift','Clean','Clean & jerk','Snatch','Strict press','Push press','Bench press','Thruster'].map(m=>h('option',{value:m,selected:m===nRM},m)));
  const k=h('input',{id:'kg',type:'number',min:1,step:'0.5',inputMode:'decimal',value:vRM,oninput:()=>vRM=k.value});
@@ -126,7 +131,7 @@ let semana=0;
 function rango(){const h0=new Date();h0.setHours(12,0,0,0);const l=new Date(h0);l.setDate(h0.getDate()-(h0.getDay()+6)%7+semana*7);const d=new Date(l);d.setDate(l.getDate()+6);return[iso(l),iso(d)]}
 function resumen(lista,todas,ini,fin){
  const en=m=>m.fecha>=ini&&m.fecha<=fin;
- const asistencia=lista.map(a=>({a,n:new Set(todas.filter(m=>m.uid===a.id&&m.tipo!=='rm'&&en(m)).map(m=>m.fecha)).size})).filter(x=>x.n).sort((x,y)=>y.n-x.n);
+ const asistencia=lista.map(a=>({a,n:new Set(todas.filter(m=>(m.uid===a.id||m.companero===a.id)&&m.tipo!=='rm'&&en(m)).map(m=>m.fecha)).size})).filter(x=>x.n).sort((x,y)=>y.n-x.n);
  const mejores=new Map();
  for(const m of todas)if(m.tipo==='rm'&&en(m)){const k=m.uid+'|'+m.nombre+'|'+m.fecha;if(!mejores.has(k)||Number(m.valor)>Number(mejores.get(k).valor))mejores.set(k,m)}
  const rms=[...mejores.values()].map(m=>{const antes=todas.filter(x=>x.tipo==='rm'&&x.uid===m.uid&&x.nombre===m.nombre&&x.fecha<m.fecha).map(x=>Number(x.valor));
