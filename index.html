@@ -4,141 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pizarra del box</title>
-<meta name="claude:search" content="Aplicación de CrossFit para fotografiar la pizarra, leer el entreno con IA y guardarlo en un calendario. Cada atleta tiene perfil con foto, RM y marcas del día, con calculadora de porcentajes y discos.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
-<style>
-/* Móvil primero: cabecera, una columna, barra de pestañas abajo */
-:root{--bg:#f3f4f2;--card:#fff;--ink:#17191c;--mut:#62676e;--line:#d9dcd8;--acc:#c9272d;--on:#fff;--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:Barlow,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121416;--card:#1c1f23;--ink:#eef0ee;--mut:#9aa0a7;--line:#30353b;--acc:#ef4b50;--on:#fff;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#121416;--card:#1c1f23;--ink:#eef0ee;--mut:#9aa0a7;--line:#30353b;--acc:#ef4b50;--on:#fff;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body)}
-main,header{max-width:560px;margin:0 auto;padding:16px}
-main{padding-bottom:96px}
-h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.1;text-transform:uppercase}
-h1{font-size:30px}h2{font-size:24px;margin:8px 0 12px}h3{font-size:19px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
-.mut{color:var(--mut);font-size:14px}
-button,.btn{font:600 16px var(--body);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px;cursor:pointer}
-.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-input,select,textarea{width:100%;font:16px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin:4px 0 10px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
-img.foto{width:100%;border-radius:8px;margin:8px 0;display:block}
-pre{white-space:pre-wrap;font:16px var(--body);margin:4px 0 12px;overflow-wrap:anywhere}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.cal button{padding:8px 0;font-variant-numeric:tabular-nums}
-.cal .has{border-color:var(--acc);border-width:2px}
-.cal .has::after{content:"";display:block;width:6px;height:6px;border-radius:9px;background:var(--acc);margin:0 auto}
-.cal .sel{background:var(--ink);color:var(--bg)}
-.av{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;font:700 22px var(--disp);flex:none}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line)}
-nav button{flex:1;border:0;border-radius:0;padding:16px 4px;color:var(--mut);font:700 17px var(--disp);text-transform:uppercase}
-nav button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 3px var(--acc)}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:6px 4px;border-bottom:1px solid var(--line)}
-.disco{display:inline-block;border-radius:4px;padding:1px 6px;margin-right:3px;font:700 14px var(--disp);color:#fff;background:#666}
-#aviso{display:none;border-color:var(--acc)}
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header><h1>Pizarra del box</h1><div class="mut" id="estado">Conectando…</div></header>
+<header><h1>Pizarra del box</h1><div class="mut" id="estado"></div></header>
 <main><div class="card" id="aviso" role="status"></div><div id="vista"></div></main>
 <nav id="nav"></nav>
-<script>
-const $=id=>document.getElementById(id);
-function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){if(k.startsWith('on'))e[k]=a[k];else if(k in e&&k!=='list')e[k]=a[k];else e.setAttribute(k,a[k])}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
-const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const bonita=s=>new Date(s+'T12:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-let db=null,sample=null,yo='local',puedeImg=false;
-let entrenos=[],atletas=[],marcas=[],tab='hoy',dia=iso(new Date()),mes=new Date(),visto=null,borrador=null,unsubM=null;
-const mem=new Map(),oyentes=[];
-/* almacén: base de datos compartida o, si no hay, memoria */
-const lista=(path,cb)=>{if(db)return db.collection(path).onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),e=>avisar('No se pueden leer los datos ('+e.code+').'));
- const f=()=>cb([...mem].filter(([k])=>k.startsWith(path+'/')&&k.split('/').length===path.split('/').length+1).map(([k,v])=>({...v,id:k.split('/').pop()})));oyentes.push(f);f();return()=>oyentes.splice(oyentes.indexOf(f),1)};
-async function guardar(path,v){if(db)return db.doc(path).set(v);mem.set(path,v);oyentes.forEach(f=>f())}
-async function borrar(path){if(db)return db.doc(path).delete();mem.delete(path);oyentes.forEach(f=>f())}
-async function leer(path){if(db){const s=await db.doc(path).get();return s.exists?s.data():null}return mem.get(path)||null}
-function avisar(t){const a=$('aviso');a.textContent=t;a.style.display=t?'block':'none';if(t)scrollTo(0,0)}
-const fallo=e=>avisar(e&&e.code==='quota_exceeded'?'No queda espacio. Borra entrenos antiguos.':'No se ha podido guardar. Comprueba que tienes permiso para colaborar y vuelve a intentarlo.');
-
-function reducir(file,max,tope){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);
- img.onload=()=>{let m=max,q=.8,out;do{const k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);m*=.85;q=Math.max(.5,q-.08)}while(out.length>tope&&m>60);URL.revokeObjectURL(url);ok(out)};
- img.onerror=()=>no(new Error('imagen'));img.src=url})}
-
-function campo(label,el){return h('label',{},label,el)}
-function archivo(texto,fn,cls){const i=h('input',{type:'file',accept:'image/*',hidden:true,onchange:()=>i.files[0]&&fn(i.files[0])});return h('label',{className:'btn '+(cls||''),tabIndex:0,onkeydown:e=>e.key==='Enter'&&i.click()},texto,i)}
-
-async function leerPizarra(file){
- avisar('');let foto;
- try{foto=await reducir(file,1400,230000)}catch(e){return avisar('No puedo abrir esa imagen. Prueba con una foto JPG o PNG.')}
- borrador={fecha:dia,titulo:'',texto:'',foto,leyendo:false};pintar();
- if(!sample||!puedeImg){avisar('La lectura con IA no está disponible aquí. Escribe el entreno a mano.');return}
- const b=borrador;b.leyendo=true;pintar();
- try{const r=await sample.json('La imagen es la pizarra de una clase de CrossFit. Transcribe el entreno en español, sin inventar nada. Mantén abreviaturas (AMRAP, EMOM, RM, T2B...). Si algo no se lee, escribe [?]. Responde solo con JSON: {"titulo":"nombre corto de la sesión","texto":"bloques (calentamiento, fuerza, WOD) separados por líneas en blanco"}. Si no es una pizarra de entreno, deja ambos vacíos.',{images:await (await fetchData(b.foto))});
-  b.titulo=String(r.titulo||'');b.texto=String(r.texto||'');if(!b.texto)avisar('No he encontrado un entreno en la foto. Escríbelo a mano o sube otra.')}
- catch(e){avisar(e.code==='rate_limited'?'Has llegado al límite de uso por ahora. Puedes escribirlo a mano.':'No se ha podido leer la foto. Puedes escribirlo a mano.')}
- b.leyendo=false;if(borrador===b)pintar()}
-function fetchData(u){const [m,d]=u.split(','),s=atob(d),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return Promise.resolve(new Blob([a],{type:'image/jpeg'}))}
-
-function editor(){const b=borrador;
- const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>b.texto=x.value}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
- const ok=h('button',{className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');ok.disabled=true;const id=b.id||nuevoId();
-  try{if(b.foto)await guardar('fotos/'+id,{data:b.foto});await guardar('entrenos/'+id,{fecha:b.fecha,titulo:b.titulo.trim()||'Entreno',texto:b.texto,foto:!!(b.foto||b.teniaFoto),autor:yo});dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');pintar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
- return h('div',{className:'card'},h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
-
-function tarjeta(w){
- const hueco=h('div'),res=h('input',{id:'r'+w.id,placeholder:'Tu marca: 12:34, 8 rondas, 70 kg…'});
- const del=h('button',{onclick:async()=>{if(del.dataset.s){try{await borrar('entrenos/'+w.id);await borrar('fotos/'+w.id)}catch(e){fallo(e)}}else{del.dataset.s=1;del.textContent='Pulsa otra vez para borrar'}}},'Borrar');
- return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),
-  w.foto&&h('button',{onclick:async e=>{e.target.hidden=true;const p=await leer('fotos/'+w.id);if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}},'Ver foto'),hueco,
-  h('div',{className:'row'},h('div',{className:'grow'},res),h('button',{className:'pri',onclick:async()=>{if(!res.value.trim())return;try{await guardar('athletes/'+yo+'/marks/'+nuevoId(),{tipo:'dia',nombre:w.titulo,valor:res.value.trim(),fecha:w.fecha});res.value='';avisar('Marca guardada en tu perfil.')}catch(e){fallo(e)}}},'Guardar')),
-  h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,teniaFoto:w.foto};pintar();scrollTo(0,0)}},'Editar'),del))}
-
-const delDia=f=>entrenos.filter(w=>w.fecha===f);
-function subir(){return h('div',{className:'row',style:'margin-bottom:12px'},archivo('Subir foto de la pizarra',leerPizarra,'pri'),h('button',{onclick:()=>{borrador={fecha:dia,titulo:'',texto:''};pintar()}},'Escribir a mano'))}
-function vHoy(){const hoy=iso(new Date());dia=hoy;const l=delDia(hoy);
- return [h('h2',{},bonita(hoy)),subir(),...(l.length?l.map(tarjeta):[h('div',{className:'card'},h('div',{className:'mut'},'Aún no hay entreno hoy. Ejemplo de cómo se verá:'),h('h3',{},'Fuerza + WOD (ejemplo)'),h('pre',{},'Back squat 5x5 al 75%\n\nAMRAP 12 min\n10 thrusters 40/30 kg\n10 pull-ups\n200 m carrera'))])]}
-function vCal(){const y=mes.getFullYear(),m=mes.getMonth(),ini=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
- const g=h('div',{className:'cal'},['L','M','X','J','V','S','D'].map(d=>h('b',{},d)),Array.from({length:ini},()=>h('span')),Array.from({length:n},(_,i)=>{const f=iso(new Date(y,m,i+1)),c=delDia(f).length;return h('button',{className:(c?'has ':'')+(f===dia?'sel':''),'aria-label':bonita(f)+(c?', con entreno':''),onclick:()=>{dia=f;pintar()}},String(i+1))}));
- const mover=k=>()=>{mes=new Date(y,m+k,1);pintar()};
- return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Mes anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},mes.toLocaleDateString('es-ES',{month:'long',year:'numeric'})),h('button',{onclick:mover(1),'aria-label':'Mes siguiente'},'›')),h('div',{className:'card'},g),h('h2',{},bonita(dia)),subir(),...(delDia(dia).length?delDia(dia).map(tarjeta):[h('p',{className:'mut'},'Sin entreno guardado este día.')])]}
-
-function discos(kg){let l=(kg-20)/2;const out=[];if(l<0)return[h('span',{className:'mut'},'menos que la barra')];
- for(const[p,c]of[[25,'#c9272d'],[20,'#1f5fbf'],[15,'#b88700'],[10,'#2c8a4b'],[5,'#666'],[2.5,'#666'],[1.25,'#666']])while(l>=p){out.push(h('span',{className:'disco',style:'background:'+c},String(p)));l-=p}
- return out.length?out:[h('span',{className:'mut'},'solo barra')]}
-function verRM(r){const caja=h('div',{hidden:true},h('div',{className:'mut'},'Discos por lado, barra de 20 kg'),h('table',{},[95,90,85,80,75,70,60].map(p=>{const k=Math.round(r.valor*p/100/2.5)*2.5;return h('tr',{},h('td',{},p+'%'),h('td',{},k+' kg'),h('td',{},discos(k)))})));return caja}
-function listaMarcas(mio){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha)),dias=marcas.filter(x=>x.tipo==='dia').sort((a,b)=>b.fecha.localeCompare(a.fecha));
- const quitar=x=>mio&&h('button',{'aria-label':'Borrar marca',onclick:()=>borrar('athletes/'+yo+'/marks/'+x.id).catch(fallo)},'✕');
- return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=verRM(r);return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},r.valor+' kg'),quitar(r)),h('button',{onclick:()=>c.hidden=!c.hidden},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.'),
-  h('h2',{},'Marcas del día'),dias.length?dias.map(d=>h('div',{className:'card row'},h('div',{className:'grow'},h('b',{},d.valor),h('div',{className:'mut'},d.nombre+' · '+bonita(d.fecha))),quitar(d))):h('p',{className:'mut'},'Guarda tu resultado desde cualquier entreno.')]}
-function seguir(uid){unsubM&&unsubM();marcas=[];unsubM=lista('athletes/'+uid+'/marks',l=>{marcas=l;pintar()})}
-let nRM='Back squat',vRM='';
-function vRMs(){const s=h('select',{id:'mv',onchange:()=>nRM=s.value},['Back squat','Front squat','Overhead squat','Deadlift','Clean','Clean & jerk','Snatch','Strict press','Push press','Bench press','Thruster'].map(m=>h('option',{value:m,selected:m===nRM},m)));
- const k=h('input',{id:'kg',type:'number',min:1,step:'0.5',inputMode:'decimal',value:vRM,oninput:()=>vRM=k.value});
- return [h('div',{className:'card'},h('h3',{},'Nuevo RM'),campo('Movimiento',s),campo('Peso en kg',k),h('button',{className:'pri',onclick:async()=>{const v=Number(vRM);if(!(v>0&&v<600))return avisar('Escribe un peso en kg.');try{await guardar('athletes/'+yo+'/marks/'+nuevoId(),{tipo:'rm',nombre:nRM,valor:v,fecha:iso(new Date())});vRM='';avisar('');pintar()}catch(e){fallo(e)}}},'Guardar RM')),...listaMarcas(true)]}
-const foto=a=>a.foto&&/^data:image\/jpeg/.test(a.foto)?h('img',{className:'av',src:a.foto,alt:''}):h('div',{className:'av'},(a.nombre||'?')[0].toUpperCase());
-let nom=null;
-function vBox(){if(visto){const a=atletas.find(x=>x.id===visto)||{};return [h('button',{onclick:()=>{visto=null;seguir(yo);pintar()}},'‹ Volver'),h('h2',{},a.nombre||'Atleta'),...listaMarcas(false)]}
- const me=atletas.find(x=>x.id===yo)||{},n=h('input',{id:'nom',value:nom??me.nombre??'',maxLength:30,oninput:()=>nom=n.value});
- const poner=async cambios=>{try{await guardar('athletes/'+yo,{nombre:(nom??me.nombre??'').trim()||'Atleta',foto:me.foto||'',...cambios});avisar('Perfil guardado.')}catch(e){fallo(e)}};
- return [h('div',{className:'card'},h('h3',{},'Mi perfil'),h('div',{className:'row'},foto(me),archivo('Cambiar foto',async f=>{try{poner({foto:await reducir(f,160,30000)})}catch(e){avisar('No puedo abrir esa imagen.')}})),campo('Nombre o apodo',n),h('button',{className:'pri',onclick:()=>poner({})},'Guardar perfil')),h('h2',{},'Atletas del box'),atletas.length?atletas.map(a=>h('div',{className:'card row'},foto(a),h('b',{className:'grow'},a.nombre),a.id!==yo&&h('button',{onclick:()=>{visto=a.id;seguir(a.id);pintar()}},'Ver marcas'))):h('p',{className:'mut'},'Guarda tu perfil para aparecer aquí.')]}
-
-const VISTAS={hoy:['Hoy',vHoy],cal:['Calendario',vCal],rm:['Mis marcas',vRMs],box:['Box',vBox]};
-function pintar(){const activo=document.activeElement?.id,y=scrollY;
- const escrito=[...$('vista').querySelectorAll('input[id^="r"]')].map(i=>[i.id,i.value]);
- $('vista').replaceChildren(...[borrador?editor():VISTAS[tab][1]()].flat(2));
- $('nav').replaceChildren(...Object.entries(VISTAS).map(([k,[t]])=>h('button',{'aria-current':k===tab?'page':'false',onclick:()=>{tab=k;borrador=null;nom=null;if(visto){visto=null;seguir(yo)}avisar('');pintar();scrollTo(0,0)}},t)));
- escrito.forEach(([i,v])=>{if($(i))$(i).value=v});
- if(activo)$(activo)?.focus({preventScroll:true});scrollTo(0,y)}
-
-(async()=>{pintar();
- const use=n=>window.claude?Promise.race([window.claude.use(n),new Promise(r=>setTimeout(()=>r(null),10000))]):Promise.resolve(null);
- const [d,u,s]=await Promise.all([use('db'),use('user'),use('sample')]);
- const id=u?await u.id():null;if(d&&id){db=d;yo=id}sample=s;
- if(sample)puedeImg=!!(await sample.limits().catch(()=>null))?.images;
- $('estado').textContent=db?'Datos compartidos del box':'Modo prueba: lo que guardes se pierde al cerrar';
- lista('entrenos',l=>{entrenos=l;pintar()});lista('athletes',l=>{atletas=l;pintar()});seguir(yo)})();
-</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
