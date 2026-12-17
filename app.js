@@ -6,7 +6,7 @@ const bonita=s=>new Date(s+'T12:00').toLocaleDateString('es-ES',{weekday:'long',
 const configurada=!CONFIG.url.includes('TU-PROYECTO');
 const sb=configurada?supabase.createClient(CONFIG.url,CONFIG.key):null;
 let yo=null,me=null,atletas=[],entrenos=[],marcas=[];
-let tab='hoy',dia=iso(new Date()),mes=new Date(),visto=null,borrador=null,nom=null,registro=false;
+let tab='menu',dia=iso(new Date()),mes=new Date(),visto=null,borrador=null,nom=null,registro=false;
 
 function avisar(t){const a=$('aviso');a.textContent=t;a.style.display=t?'block':'none';if(t)scrollTo(0,0)}
 const fallo=e=>{console.error(e);avisar('No se ha podido completar. Comprueba tu conexión y vuelve a intentarlo.')};
@@ -72,7 +72,7 @@ function tarjeta(w){
  const hueco=h('div');
  return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w),
   w.tiene_foto&&h('button',{onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),hueco,
-  h('button',{className:'pri ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'🏁 Apuntar y ver ranking'),
+  h('button',{className:'pri ancho',style:'margin-bottom:8px',onclick:()=>{apuntando=w.id;formularios.delete(w.id);avisar('');scrollTo(0,0);pintar();cargarTablon()}},'🏁 Apuntar mi resultado'),h('button',{className:'ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'Ver ranking del día'),
   h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,equipo:w.equipo||1,partes:w.partes?.length?w.partes.map(x=>({...x})):(w.puntua?[{n:'',t:w.puntua,c:false}]:[]),teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
    me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()})))}
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
@@ -98,10 +98,9 @@ function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table
  return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
 const abiertos=new Set();
 const deQuien=()=>visto||yo;
-function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha)),dias=marcas.filter(x=>x.tipo==='dia').sort((a,b)=>b.fecha.localeCompare(a.fecha));
+function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha));
  const quitar=x=>(x.user_id===yo||me.es_admin)&&h('button',{'aria-label':'Borrar marca',onclick:()=>hacer(sb.from('marcas').delete().eq('id',x.id))},'✕');
- return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=porcentajes(Number(r.valor));c.hidden=!abiertos.has(r.id);return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},r.valor+' kg'),quitar(r)),h('button',{onclick:()=>{c.hidden=!c.hidden;c.hidden?abiertos.delete(r.id):abiertos.add(r.id)}},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.'),
-  h('h2',{},'Marcas del día'),dias.length?dias.map(d=>h('div',{className:'card row'},h('div',{className:'grow'},h('b',{},d.valor),h('div',{className:'mut'},d.nombre+' · '+bonita(d.fecha)),compas(d).length>0&&h('div',{},'🤝 En equipo con '+miembros(d).filter(x=>x!==deQuien()).map(nombreDe).join(', '))),quitar(d))):h('p',{className:'mut'},'Guarda tu resultado desde cualquier entreno.')]}
+ return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=porcentajes(Number(r.valor));c.hidden=!abiertos.has(r.id);return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},r.valor+' kg'),quitar(r)),h('button',{onclick:()=>{c.hidden=!c.hidden;c.hidden?abiertos.delete(r.id):abiertos.add(r.id)}},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.')]}
 let nRM='Back squat',vRM='';
 function vRMs(){const s=h('select',{id:'mv',onchange:()=>nRM=s.value},['Back squat','Front squat','Overhead squat','Deadlift','Clean','Clean & jerk','Snatch','Strict press','Push press','Bench press','Thruster'].map(m=>h('option',{value:m,selected:m===nRM},m)));
  const k=h('input',{id:'kg',type:'number',min:1,step:'0.5',inputMode:'decimal',value:vRM,oninput:()=>vRM=k.value});
@@ -123,7 +122,7 @@ function vBox(){
  const pendientes=atletas.filter(a=>!a.aprobado);
  return [h('div',{className:'card'},h('h3',{},'Mi perfil'),h('div',{className:'row'},foto(me),archivo('Cambiar foto',async f=>{try{cambiar(yo,{foto:await reducir(f,480,38000)},'Foto actualizada.')}catch(e){avisar('No puedo abrir esa imagen.')}})),campo('Nombre o apodo',n),h('div',{className:'row'},h('button',{className:'pri',onclick:()=>{const v=(nom??me.nombre).trim()||'Atleta';nom=null;cambiar(yo,{nombre:v},'Perfil guardado.')}},'Guardar perfil'),salir())),
   me.es_admin&&pendientes.length&&[h('h2',{},'Pendientes de aprobar'),pendientes.map(a=>h('div',{className:'card row'},h('b',{className:'grow'},a.nombre),h('button',{className:'pri',onclick:()=>cambiar(a.id,{aprobado:true},a.nombre+' ya puede entrar.')},'Aprobar'),botonBorrar('Rechazar',async()=>{await q(sb.rpc('eliminar_usuario',{objetivo:a.id}));await recargar()})))],
-  h('h2',{},'Atletas del box'),atletas.filter(a=>a.aprobado).map(a=>h('div',{className:'card row'},foto(a),h('b',{className:'grow'},a.nombre+(a.es_admin?' (admin)':'')),a.id!==yo&&h('button',{onclick:()=>ver(a.id)},me.es_admin?'Gestionar':'Ver marcas')))]}
+  h('h2',{},'Atletas del box'),atletas.filter(a=>a.aprobado).map(a=>h('div',{className:'card row'},foto(a),h('b',{className:'grow'},a.nombre+(a.es_admin?' (admin)':'')),a.id!==yo&&h('button',{onclick:()=>ver(a.id)},me.es_admin?'Gestionar':'Ver RMs')))]}
 
 /* ---- tablón semanal ---- */
 let semana=0;
@@ -179,9 +178,9 @@ function sugeridos(w){const l=porcentajesDelWod(w.texto);if(!l.length)return fal
  return h('div',{className:'sugeridos'},h('h3',{},'🏋️ Tus pesos'),
   l.filter(x=>rm(x.mov)).map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('div',{},x.mov+' al '+x.p+'%: ',h('b',{},k+' kg')),h('div',{},h('span',{className:'mut'},'Por lado: '),discos(k)))}),
   l.length>faltan.length&&h('div',{className:'row'},[20,15].map(b=>opcion('Barra '+b+' kg',barra===b,()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}))),
-  faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en Marcas para ver tus kilos.'))}
+  faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en RMs para ver tus kilos.'))}
 /* ---- resultados y ranking (separados del calendario) ---- */
-let resDia=iso(new Date()),resWod=null,resParte=0;const formularios=new Map();
+let resDia=iso(new Date()),resWod=null,resParte=0,apuntando=null;const formularios=new Map();
 const nombreDe=id=>atletas.find(a=>a.id===id)?.nombre||'alguien que ya no está';
 const compas=m=>m.equipo||(m.companero?[m.companero]:[]);
 const miembros=m=>[m.uid||m.user_id||deQuien(),...compas(m)];
@@ -217,7 +216,7 @@ function casillas(f,k,t,id){const s=estado(f,k);
  if(UNIDAD[t])return h('div',{className:'row'},num('a',UNIDAD[t]));
  if(t==='Sin puntuación')return h('p',{className:'mut'},'No se puntúa: se apunta como hecho.');
  const i=h('input',{id:id+'a',maxLength:60,value:s.a,placeholder:'Tu resultado',oninput:()=>s.a=i.value});return i}
-function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1;
+function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,conPeso=partes.some(p=>p.t==='Peso (kg)');
  const otros=atletasBox().filter(a=>a.id!==yo);
  const gente=()=>[{id:yo,nombre:'Tú'},...(f.equipo?otros.filter(a=>f.con.has(a.id)):[])];
  const porPersona=p=>p.c&&f.equipo;
@@ -230,27 +229,27 @@ function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1;
    const texto=res.map((v,i)=>v&&((partes.length>1?partes[i].n+': ':'')+(v.per?Object.entries(v.per).map(([id,x])=>nombreDe(id)+' '+x.v).join(', '):v.v))).filter(Boolean).join(' · ').slice(0,400);
    const principal=res.find(v=>v&&!v.per&&v.num!=null);
    guardarBtn.disabled=true;
-   try{await guardarResultado(w,{tipo:'dia',nombre:w.titulo,fecha:w.fecha,wod:w.id,puntua:partes[0].t,res,valor:texto,num:principal?.num??null,cap:!!principal?.cap,rx:f.rx,equipo:f.equipo?[...f.con]:[],pesos:f.rx?{}:Object.fromEntries(gente().map(a=>[a.id,(f.pesos[a.id]||'').trim().slice(0,80)]).filter(x=>x[1]))},f.mio);formularios.delete(w.id);avisar('Resultado guardado.');await cargarTablon()}catch(e){guardarBtn.disabled=false;fallo(e)}}},f.mio?'Actualizar mi resultado':'Guardar resultado');
+   try{await guardarResultado(w,{tipo:'dia',nombre:w.titulo,fecha:w.fecha,wod:w.id,puntua:partes[0].t,res,valor:texto,num:principal?.num??null,cap:!!principal?.cap,rx:conPeso?f.rx:true,equipo:f.equipo?[...f.con]:[],pesos:!conPeso||f.rx?{}:Object.fromEntries(gente().map(a=>[a.id,(f.pesos[a.id]||'').trim().slice(0,80)]).filter(x=>x[1]))},f.mio);formularios.delete(w.id);apuntando=null;avisar('Resultado guardado.');irRanking(w.fecha,w.id)}catch(e){guardarBtn.disabled=false;fallo(e)}}},f.mio?'Actualizar mi resultado':'Guardar resultado');
  const ajeno=!f.mio&&todas.find(x=>x.tipo==='dia'&&x.wod===w.id&&compas(x).includes(yo));
  return h('div',{className:'card'},h('h3',{},'Tu resultado'),
   ajeno&&h('p',{},'✅ '+nombreDe(miembros(ajeno)[0])+' ya apuntó el resultado de vuestro equipo.'),
   h('div',{className:'duo'},opcion('🙋 Individual',!f.equipo,()=>{f.equipo=false;pintar()}),opcion('🤝 En equipo',f.equipo,()=>{f.equipo=true;pintar()})),
   f.equipo&&tam>1&&h('p',{className:'mut'},tam===2?'WOD por parejas: elige a tu compañero.':'WOD en equipos de '+tam+': elige a '+(tam-1)+' compañeros.'),
   f.equipo&&(otros.length?h('div',{className:'cajones'},otros.map(a=>h('button',{type:'button',className:'cajon'+(f.con.has(a.id)?' elegido':''),'aria-pressed':String(f.con.has(a.id)),onclick:()=>elegir(a.id)},cara(a),h('span',{},a.nombre)))):h('p',{className:'mut'},'Todavía no hay más personas registradas.')),
-  h('div',{className:'duo'},opcion('RX',f.rx,()=>{f.rx=true;pintar()}),opcion('Escalado',!f.rx,()=>{f.rx=false;pintar()})),
-  !f.rx&&h('div',{},h('div',{className:'mut'},gente().length>1?'Pesos de cada persona':'Tus pesos'),gente().map(a=>{const i=h('input',{id:'pz'+a.id,maxLength:80,value:f.pesos[a.id]||'',placeholder:'Ej. thruster 30 kg, banda verde',oninput:()=>f.pesos[a.id]=i.value});return h('label',{},a.nombre,i)})),
+  conPeso&&h('div',{className:'duo'},opcion('RX',f.rx,()=>{f.rx=true;pintar()}),opcion('Escalado',!f.rx,()=>{f.rx=false;pintar()})),
+  conPeso&&!f.rx&&h('div',{},h('div',{className:'mut'},gente().length>1?'Pesos de cada persona':'Tus pesos'),gente().map(a=>{const i=h('input',{id:'pz'+a.id,maxLength:80,value:f.pesos[a.id]||'',placeholder:'Ej. thruster 30 kg, banda verde',oninput:()=>f.pesos[a.id]=i.value});return h('label',{},a.nombre,i)})),
   partes.map((p,i)=>h('fieldset',{className:'parte'},h('legend',{},p.n||'Parte '+(i+1),p.t?' · '+p.t:''),
     porPersona(p)?gente().map((a,j)=>h('div',{},h('b',{},a.nombre),casillas(f,i+'|'+a.id,p.t,'v'+i+'-'+j))):casillas(f,i+'|',p.t,'v'+i))),
   guardarBtn,
   f.mio&&botonBorrar('Borrar mi resultado',async()=>{await borrarResultado(f.mio);formularios.delete(w.id);await cargarTablon()}))}
-function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.length-1),p=partes[i];
+function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.length-1),p=partes[i],conPeso=partes.some(x=>x.t==='Peso (kg)');
  const filas=new Map();
  for(const m of todas.filter(m=>m.tipo==='dia'&&(m.wod?m.wod===w.id:m.fecha===w.fecha&&m.nombre===w.titulo))){const v=resDe(m)[i];if(!v)continue;
   if(v.per)for(const id in v.per)filas.set(id,{ids:[id],v:v.per[id],m});
   else{const ids=miembros(m);filas.set(ids.slice().sort().join('|'),{ids,v,m})}}
- const orden=(x,y)=>(x.m.rx===false)-(y.m.rx===false)||!!x.v.cap-!!y.v.cap||(x.v.num==null)-(y.v.num==null)||(p.t==='Tiempo'&&!x.v.cap?x.v.num-y.v.num:y.v.num-x.v.num);
+ const orden=(x,y)=>(conPeso&&(x.m.rx===false)-(y.m.rx===false))||!!x.v.cap-!!y.v.cap||(x.v.num==null)-(y.v.num==null)||(p.t==='Tiempo'&&!x.v.cap?x.v.num-y.v.num:y.v.num-x.v.num);
  const tabla=(titulo,lista)=>lista.length>0&&[h('h2',{},titulo),lista.sort(orden).map(({ids,v,m},n)=>{const quien=ids.map(id=>atletas.find(a=>a.id===id)).filter(Boolean),puesto=v.num==null?'✓':['🥇','🥈','🥉'][n]||(n+1)+'º';
-   return h('div',{className:'card fila'+(ids.includes(yo)?' yo':'')},h('span',{className:'puesto-n'},puesto),h('div',{className:'caras'},quien.map(foto)),h('div',{className:'grow'},h('b',{},ids.map(nombreDe).join(' + ')),h('div',{className:'mut'},m.rx===false?'Escalado':'RX'),m.rx===false&&ids.filter(id=>m.pesos?.[id]).map(id=>h('div',{className:'mut'},(ids.length>1?nombreDe(id)+': ':'')+m.pesos[id]))),h('b',{className:'valor'},v.v))})];
+   return h('div',{className:'card fila'+(ids.includes(yo)?' yo':'')},h('span',{className:'puesto-n'},puesto),h('div',{className:'caras'},quien.map(foto)),h('div',{className:'grow'},h('b',{},ids.map(nombreDe).join(' + ')),conPeso&&h('div',{className:'mut'},m.rx===false?'Escalado':'RX'),conPeso&&m.rx===false&&ids.filter(id=>m.pesos?.[id]).map(id=>h('div',{className:'mut'},(ids.length>1?nombreDe(id)+': ':'')+m.pesos[id]))),h('b',{className:'valor'},v.v))})];
  const todasFilas=[...filas.values()];
  return [partes.length>1&&h('div',{className:'row',style:'margin-bottom:8px'},partes.map((x,n)=>opcion(x.n||'Parte '+(n+1),n===i,()=>{resParte=n;pintar()}))),
   todasFilas.length?[tabla('Individual',todasFilas.filter(x=>x.ids.length===1)),tabla('Equipos',todasFilas.filter(x=>x.ids.length>1))]:h('p',{className:'mut'},'Nadie ha apuntado su resultado todavía. ¡Estrénalo!')]}
@@ -264,28 +263,43 @@ function editorPartes(b){b.partes=b.partes||[];
   b.partes.length<6&&h('button',{type:'button',className:'ancho',style:'margin-bottom:10px',onclick:()=>{b.partes.push({n:'',t:'',c:false});pintar()}},'+ Añadir parte'),
   h('button',{type:'button',className:'ancho',style:'margin-bottom:12px',disabled:!!b.leyendo,onclick:async()=>{if(!b.texto.trim())return avisar('Escribe primero el entreno.');b.leyendo=true;avisar('');pintar();
     try{const r=await analizarTexto(b.texto);b.partes=limpiarPartes(r.partes);b.equipo=limpiarEquipo(r.equipo)}catch(e){console.error(e);avisar('No se ha podido analizar. Añade las partes a mano.')}b.leyendo=false;pintar()}},'✨ Analizar el texto con IA'))}
-function irRanking(fecha,wod){tab='res';resDia=fecha;resWod=wod;resParte=0;formularios.clear();avisar('');scrollTo(0,0);pintar();cargarTablon()}
+function vApuntar(){const w=entrenos.find(x=>x.id===apuntando);if(!w){apuntando=null;return null}
+ return [h('button',{onclick:()=>{apuntando=null;pintar()}},'‹ Volver'),h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),apuntar(w)]}
+function irRanking(fecha,wod){apuntando=null;tab='res';resDia=fecha;resWod=wod;resParte=0;formularios.clear();avisar('');scrollTo(0,0);pintar();cargarTablon()}
 function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0];
  const mover=k=>()=>{const d=new Date(resDia+'T12:00');d.setDate(d.getDate()+k);irRanking(iso(d),null)};
  return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Día anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},bonita(resDia)),h('button',{onclick:mover(1),disabled:resDia>=iso(new Date()),'aria-label':'Día siguiente'},'›')),
   l.length>1&&h('div',{className:'row',style:'margin-bottom:12px'},l.map(x=>opcion(x.titulo,x.id===w.id,()=>irRanking(resDia,x.id)))),
-  !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):[h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),apuntar(w),clasificacion(w)]]}
-const VISTAS={hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['Marcas',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
+  !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):[h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),clasificacion(w)]]}
+
+/* ---- menú de inicio ---- */
+const TESOROS=[['🏋️','Hoy','hoy','#c9272d'],['🏁','Apuntar resultado','apuntar','#17191c'],['📅','Calendario','cal','#1f5fbf'],['🏆','Ranking','res','#b36b00'],['💪','RMs','rm','#2c8a4b'],['📣','Tablón','tab','#6b3fa0'],['👥','Box','box','#0e7c86'],['➕','Añadir entreno','nuevo','#555b63']];
+function irA(k){tab=k;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+const irMenu=()=>{borrador=null;apuntando=null;tab='menu';avisar('');pintar();scrollTo(0,0)};
+const inicioBtn=()=>h('button',{className:'ini',onclick:irMenu},'⌂ Menú');
+function vMenu(){const hoy=entrenos.filter(w=>w.fecha===iso(new Date()));
+ const sub={hoy:hoy.length?hoy[0].titulo:'Sin entreno todavía',apuntar:'Tu marca de hoy',cal:'Todos los entrenos',res:'Resultados del día',rm:'Tus kilos y discos',tab:'Logros de la semana',box:'Perfiles del box',nuevo:'Foto o a mano'};
+ const abrir=k=>()=>{avisar('');
+  if(k==='apuntar'){if(hoy.length!==1){avisar(hoy.length?'Hoy hay varios entrenos: elige uno.':'Hoy no hay entreno guardado.');return irA('hoy')}
+   irA('hoy');apuntando=hoy[0].id;formularios.delete(hoy[0].id);pintar();cargarTablon();return scrollTo(0,0)}
+  if(k==='nuevo'){irA('hoy');borrador={fecha:iso(new Date()),titulo:'',texto:''};pintar();return scrollTo(0,0)}
+  irA(k)};
+ return [h('h2',{style:'margin:6px 0 12px'},'Hola, '+(atletas.find(a=>a.id===yo)?.nombre||'atleta')),h('div',{className:'menu'},TESOROS.map(([ic,t,k,c])=>h('button',{type:'button',className:'mt',style:'background:'+c,onclick:abrir(k)},h('span',{className:'ic'},ic),h('span',{},h('b',{},t),h('small',{},sub[k])))))]}
+const VISTAS={menu:['Menú',vMenu],hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['RMs',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
  if(!yo)return vAcceso();
  if(!me?.aprobado)return h('div',{className:'card'},h('p',{},'Tu cuenta está pendiente de que el administrador la apruebe.'),h('div',{className:'row'},h('button',{className:'pri',onclick:recargar},'Comprobar de nuevo'),salir()));
- return borrador?editor():VISTAS[tab][1]()}
+ return [tab!=='menu'&&!borrador&&!apuntando&&inicioBtn(),borrador?editor():apuntando?vApuntar():VISTAS[tab][1]()]}
 function pintar(){const activo=document.activeElement?.id,y=scrollY;
  const escrito=[...$('vista').querySelectorAll('input[id^="r"],input[id^="a"]')].map(i=>[i.id,i.value]);
  $('vista').replaceChildren(...[contenido()].flat(9).filter(Boolean));
- $('nav').replaceChildren(...(me?.aprobado?Object.entries(VISTAS).map(([k,[t]])=>h('button',{'aria-current':k===tab?'page':'false',onclick:()=>{tab=k;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}},t)):[]));
  escrito.forEach(([i,v])=>{if($(i))$(i).value=v});
  if(activo)$(activo)?.focus({preventScroll:true});scrollTo(0,y)}
 
 if(sb){
  sb.auth.onAuthStateChange((_,sesion)=>{const id=sesion?.user.id||null;if(id===yo)return;
-  yo=id;me=null;atletas=[];entrenos=[];marcas=[];visto=null;borrador=null;tab='hoy';avisar('');
+  yo=id;me=null;atletas=[];entrenos=[];marcas=[];visto=null;borrador=null;tab='menu';avisar('');
   setTimeout(recargar,0)});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!borrador)recargar()});
 }
