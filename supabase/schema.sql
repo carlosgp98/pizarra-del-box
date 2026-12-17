@@ -13,7 +13,9 @@ create table public.entrenos (
   titulo text not null check (char_length(titulo) <= 100),
   texto text not null check (char_length(texto) <= 5000),
   tiene_foto boolean not null default false,
-  puntua text not null default '' check (char_length(puntua) <= 30)
+  puntua text not null default '' check (char_length(puntua) <= 30),
+  equipo smallint not null default 1 check (equipo between 1 and 4),
+  partes jsonb not null default '[]' check (pg_column_size(partes) <= 4000)
 );
 create table public.fotos (
   entreno_id uuid primary key references public.entrenos (id) on delete cascade,
@@ -24,9 +26,17 @@ create table public.marcas (
   user_id uuid not null default auth.uid() references public.perfiles (id) on delete cascade,
   tipo text not null check (tipo in ('rm', 'dia', 'asistencia')),
   nombre text not null check (char_length(nombre) <= 100),
-  valor text not null check (char_length(valor) <= 60),
+  valor text not null check (char_length(valor) <= 400),
   fecha date not null,
-  companero uuid references public.perfiles (id) on delete set null check (companero <> user_id)
+  wod uuid references public.entrenos (id) on delete set null,
+  puntua text not null default '',
+  num numeric,
+  rx boolean not null default true,
+  equipo uuid[] not null default '{}' check (not (user_id = any (equipo))),
+  cap boolean not null default false,
+  res jsonb check (pg_column_size(res) <= 8000),
+  pesos jsonb not null default '{}' check (pg_column_size(pesos) <= 4000),
+  unique (user_id, wod)
 );
 
 -- Una asistencia por persona y día
