@@ -25,9 +25,8 @@ Web móvil: foto de la pizarra leída con IA, calendario de entrenos, tablón se
 
 ## Permisos
 - Cuenta nueva: no ve nada hasta que el admin la aprueba.
-- Usuario aprobado: edita su perfil, apunta sus marcas y resultados, y ve entrenos y ranking.
-- Admin: además sube y edita entrenos y fotos, usa la IA, aprueba y elimina usuarios, y borra entrenos y marcas de cualquiera.
-- Para que todos puedan subir entrenos, cambia `es_admin()` por `activo()` en las políticas de insert/update de `entrenos` y `fotos`, y en la función `leer-pizarra`.
+- Usuario aprobado: edita su perfil y sus marcas, sube y edita entrenos.
+- Admin: además aprueba y elimina usuarios, y borra entrenos y marcas de cualquiera.
 
 ## Trabajar en equipo
 - El dueño invita en **Settings → Collaborators**.

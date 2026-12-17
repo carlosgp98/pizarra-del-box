@@ -102,13 +102,13 @@ create policy "editar perfil" on public.perfiles for update to authenticated
   using (id = auth.uid() or public.es_admin());
 
 create policy "ver entrenos" on public.entrenos for select to authenticated using (public.activo());
-create policy "crear entrenos" on public.entrenos for insert to authenticated with check (public.es_admin());
-create policy "editar entrenos" on public.entrenos for update to authenticated using (public.es_admin());
+create policy "crear entrenos" on public.entrenos for insert to authenticated with check (public.activo());
+create policy "editar entrenos" on public.entrenos for update to authenticated using (public.activo());
 create policy "borrar entrenos" on public.entrenos for delete to authenticated using (public.es_admin());
 
 create policy "ver fotos" on public.fotos for select to authenticated using (public.activo());
-create policy "crear fotos" on public.fotos for insert to authenticated with check (public.es_admin());
-create policy "editar fotos" on public.fotos for update to authenticated using (public.es_admin());
+create policy "crear fotos" on public.fotos for insert to authenticated with check (public.activo());
+create policy "editar fotos" on public.fotos for update to authenticated using (public.activo());
 create policy "borrar fotos" on public.fotos for delete to authenticated using (public.es_admin());
 
 create policy "ver marcas" on public.marcas for select to authenticated using (public.activo());

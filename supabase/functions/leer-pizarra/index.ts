@@ -25,12 +25,12 @@ const INSTRUCCIONES =
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
-  // Solo el admin puede gastar la API (los entrenos los sube solo él en esta versión)
+  // Solo usuarios aprobados pueden gastar la API
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   });
-  const { data: admin } = await sb.rpc('es_admin');
-  if (admin !== true) return json({ error: 'No autorizado' }, 401);
+  const { data: activo } = await sb.rpc('activo');
+  if (activo !== true) return json({ error: 'No autorizado' }, 401);
 
   const { imagen, texto: entreno } = await req.json().catch(() => ({}));
   const conImagen = typeof imagen === 'string' && imagen.length > 0 && imagen.length <= 300000;
