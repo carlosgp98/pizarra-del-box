@@ -62,12 +62,14 @@ const PUNTUA={'Tiempo':'Tu tiempo: 12:34','Rondas + reps':'Rondas y reps: 8 + 5'
 async function analizarTexto(texto){const{data,error}=await sb.functions.invoke('leer-pizarra',{body:{texto:texto.slice(0,5000)}});if(error)throw error;return data}
 function editor(){const b=borrador;
  const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>b.texto=x.value}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
- const ok=h('button',{className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');ok.disabled=true;
+ const ok=h('button',{id:'gd',className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');
+  if(!b.id&&!b.ok&&!(confirmadoNuevo&&b.fecha===iso(new Date()))&&delDia(b.fecha).length){b.dup=true;pintar();return scrollTo(0,0)}
+  ok.disabled=true;
   const fila={fecha:b.fecha,titulo:b.titulo.trim()||'Entreno',texto:b.texto,partes:limpiarPartes(b.partes),equipo:limpiarEquipo(b.equipo),puntua:limpiarPartes(b.partes)[0]?.t||'',tiene_foto:!!(b.foto||b.teniaFoto)};
   try{const w=await q((b.id?sb.from('entrenos').update(fila).eq('id',b.id):sb.from('entrenos').insert(fila)).select().single());
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
    dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
- return h('div',{className:'card'},h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
+ return h('div',{className:'card'},b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
 function tarjeta(w){
  const hueco=h('div');
  return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w),
@@ -274,18 +276,20 @@ function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0];
 
 /* ---- menú de inicio ---- */
 const TESOROS=[['🏋️','Hoy','hoy','#c9272d'],['🏁','Apuntar resultado','apuntar','#17191c'],['📅','Calendario','cal','#1f5fbf'],['🏆','Ranking','res','#b36b00'],['💪','RMs','rm','#2c8a4b'],['📣','Tablón','tab','#6b3fa0'],['👥','Box','box','#0e7c86'],['➕','Añadir entreno','nuevo','#555b63']];
-function irA(k){tab=k;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
-const irMenu=()=>{borrador=null;apuntando=null;tab='menu';avisar('');pintar();scrollTo(0,0)};
+let confirmadoNuevo=false;
+function irA(k){tab=k;confirmadoNuevo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+const irMenu=()=>{confirmadoNuevo=false;borrador=null;apuntando=null;tab='menu';avisar('');pintar();scrollTo(0,0)};
 const inicioBtn=()=>h('button',{className:'ini',onclick:irMenu},'⌂ Menú');
 function vMenu(){const hoy=entrenos.filter(w=>w.fecha===iso(new Date()));
  const sub={hoy:hoy.length?hoy[0].titulo:'Sin entreno todavía',apuntar:'Tu marca de hoy',cal:'Todos los entrenos',res:'Resultados del día',rm:'Tus kilos y discos',tab:'Logros de la semana',box:'Perfiles del box',nuevo:'Foto o a mano'};
  const abrir=k=>()=>{avisar('');
   if(k==='apuntar'){if(hoy.length!==1){avisar(hoy.length?'Hoy hay varios entrenos: elige uno.':'Hoy no hay entreno guardado.');return irA('hoy')}
    irA('hoy');apuntando=hoy[0].id;formularios.delete(hoy[0].id);pintar();cargarTablon();return scrollTo(0,0)}
-  if(k==='nuevo'){irA('hoy');borrador={fecha:iso(new Date()),titulo:'',texto:''};pintar();return scrollTo(0,0)}
   irA(k)};
  return [h('h2',{style:'margin:6px 0 12px'},'Hola, '+(atletas.find(a=>a.id===yo)?.nombre||'atleta')),h('div',{className:'menu'},TESOROS.map(([ic,t,k,c])=>h('button',{type:'button',className:'mt',style:'background:'+c,onclick:abrir(k)},h('span',{className:'ic'},ic),h('span',{},h('b',{},t),h('small',{},sub[k])))))]}
-const VISTAS={menu:['Menú',vMenu],hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['RMs',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
+function vAnadir(){dia=iso(new Date());const ya=delDia(dia);
+ return [h('h2',{},bonita(dia)),ya.length&&!confirmadoNuevo?h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de hoy'+(ya.some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+ya.map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{confirmadoNuevo=true;pintar()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:irMenu},'No, volver'))):subir()]}
+const VISTAS={menu:['Menú',vMenu],nuevo:['Añadir entreno',vAnadir],hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['RMs',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
  if(!yo)return vAcceso();
