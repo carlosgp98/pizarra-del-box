@@ -68,7 +68,7 @@ async function leerPizarra(file){
  const b=borrador={fecha:dia,titulo:'',texto:'',foto,leyendo:true};pintar();procesar(b,'foto')}
 const PUNTUA={'Tiempo':'Tu tiempo: 12:34','Rondas + reps':'Rondas y reps: 8 + 5','Repeticiones':'Tus reps: 120','Peso (kg)':'Tu peso: 70 kg','Calorías':'Tus calorías: 85','Distancia':'Tu distancia: 2000 m','Sin puntuación':'Nota opcional: hecho, RX, escalado…'};
 function editor(){const b=borrador;
- const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),vp=h('div',{className:'prev'}),prev=()=>{const w={texto:b.texto,titulo:'',partes:[],equipo:1};vp.replaceChildren(...bloquesDe(b.texto).length?[h('div',{className:'mut'},'Así se verá:'),...cuerpoEntreno(w,false,true)]:[])},x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>{b.texto=x.value;prev()}}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
+ const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>b.texto=x.value}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
  const ok=h('button',{id:'gd',className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');
   if(!b.id&&!b.ok&&!(confirmadoNuevo&&b.fecha===iso(new Date()))&&delDia(b.fecha).length){b.dup=true;pintar();return scrollTo(0,0)}
   ok.disabled=true;
@@ -76,43 +76,11 @@ function editor(){const b=borrador;
   try{const w=await q((b.id?sb.from('entrenos').update(fila).eq('id',b.id):sb.from('entrenos').insert(fila)).select().single());
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
    dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
- return h('div',{className:'card'},b.error&&!b.leyendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Algo ha fallado (código: '+b.error.codigo+'). '+b.error.texto),h('div',{className:'row'},b.error.reintentable&&h('button',{type:'button',className:'pri',onclick:()=>procesar(b,b.error.modo)},'Reintentar'),h('button',{type:'button',onclick:()=>{b.error=null;pintar()}},'Escribirlo a mano'))),b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),h('p',{className:'mut'},'Formato: «## WOD · AMRAP 12 min», y debajo una línea por ejercicio: «21 Thrusters (43/30 kg)». Deja una línea en blanco entre bloques.'),(prev(),vp),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
-/* ---- entreno bonito: el texto se divide en bloques, líneas y etiquetas ---- */
-const CAB=/^(calentamiento|warm.?up|movilidad|fuerza|strength|t[eé]cnica|skill|gimn[aá]sticos?|wod|metcon|finisher|accesorios?|core|cool.?down|vuelta a la calma|parte \d+|bloque \w+)\b/i;
-const FORMATO=[['AMRAP',/\bAMRAP\b/i,'am'],['EMOM',/\b(?:E\d*MOM)\b/i,'em'],['For time',/\b(?:for ?time|RFT|chipper)\b/i,'ft'],['Tabata',/\btabata\b/i,'ta'],['Fuerza',/\b(?:fuerza|strength)\b|\b\d+\s*[x×]\s*\d+\b/i,'fu']];
-function bloquesDe(texto){
- return String(texto||'').split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean).map(b=>{const l=b.split('\n').map(x=>x.trim()).filter(Boolean);let tit='';
-  if(/^#{1,3}\s/.test(l[0]))tit=l.shift().replace(/^#+\s*/,'');
-  else if(l.length>1&&l[0].length<45&&CAB.test(l[0])&&!/^\d/.test(l[0]))tit=l.shift().replace(/[:：]\s*$/,'');
-  const[nombre,...r]=tit.split(/\s*[·|]\s*/),todo=tit+' '+l.join(' '),f=FORMATO.find(([,re])=>re.test(todo)),
-   cap=(todo.match(/(?:time ?cap|\bTC)\s*[:\-]?\s*(\d+)/i)||[])[1];
-  return{nombre:nombre||'',info:r.join(' · '),formato:f?f[0]:'',clase:f?f[2]:'',cap,lineas:l}})}
-function lineaEj(s){s=s.replace(/^[-•*]\s*/,'');if(/^\d+\s*(rondas?|rounds?|series|sets)\b/i.test(s))return h('div',{className:'nt'},s);
- const m=s.match(/^(\d+(?:\s*[-–+x×]\s*\d+)*)\s*(?:[x×]\s*)?(.+)$/);
- if(m&&!/^['’%:]|^min\b|^seg\b|^s\b/i.test(m[2])){let mov=m[2],peso='';
-  const p=mov.match(/\s*(\([^)]*\d[^)]*\)|@\s*[\d.,\/% -]+(?:kg|lb)?)\s*$/i);if(p){peso=p[1].replace(/^\(|\)$/g,'').replace(/^@\s*/,'@ ');mov=mov.slice(0,p.index)}
-  return h('div',{className:'ej'},h('b',{className:'rp'},m[1].replace(/\s+/g,'')),h('span',{className:'mv'},mov),peso&&h('span',{className:'pe'},peso))}
- if(/^(rest|descanso|nota|nb|obj|\()/i.test(s)||s.length>45||/[.:]$/.test(s))return h('div',{className:'nt'},s);
- return h('div',{className:'ej'},h('b',{className:'rp'},'•'),h('span',{className:'mv'},s))}
-const fotosCache=new Map();
-function miniFoto(w){const hueco=h('span',{className:'mini-h'});if(!w.tiene_foto)return hueco;
- const poner=d=>{if(d)hueco.append(h('img',{className:'mini',src:d,alt:'Pizarra: toca para ampliar',onclick:()=>ampliar({nombre:'Pizarra',foto:d})}))};
- if(fotosCache.has(w.id))poner(fotosCache.get(w.id));
- else q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle()).then(p=>{const d=p&&/^data:image\/jpeg/.test(p.data)?p.data:'';fotosCache.set(w.id,d);poner(d)}).catch(()=>{});
- return hueco}
-function cuerpoEntreno(w,conFoto,soloBloques){const bl=bloquesDe(w.texto),ps=partesDe(w).filter(p=>p.t||w.partes?.length),dest=new Map();let sin=0;
- ps.forEach(p=>{const n=(p.n||'').toLowerCase();let i=n?bl.findIndex(b=>b.nombre&&(b.nombre.toLowerCase().includes(n)||n.includes(b.nombre.toLowerCase()))):-1;
-  if(i<0&&ps.length===1){i=bl.length-1;while(i>0&&/calent|warm|movil/i.test(bl[i].nombre))i--}
-  if(i<0)sin++;else dest.set(i,[...(dest.get(i)||[]),p])});
- const cab=h('div',{className:'cab'},conFoto?miniFoto(w):false,h('h3',{},w.titulo),h('div',{className:'etq'},(w.equipo||1)>1&&h('span',{className:'et eq'},'👥 '+EQUIPOS[w.equipo]))),
-  secciones=bl.map((b,i)=>h('section',{className:'bloque '+(b.clase||'')},
-   (b.nombre||b.formato||b.info)&&h('div',{className:'bh'},b.nombre&&h('b',{className:'bn'},b.nombre),b.formato&&b.formato.toLowerCase()!==b.nombre.toLowerCase()&&!FORMATO.find(f=>f[0]===b.formato)[1].test(b.info)&&h('span',{className:'et f'},b.formato),b.info&&h('span',{className:FORMATO.find(f=>f[0]===b.formato)?.[1].test(b.info)?'et f':'et'},b.info),b.cap&&!/cap|TC/i.test(b.info)&&h('span',{className:'et'},'⏱ TC '+b.cap+"'")),
-   b.lineas.map(lineaEj),
-   dest.get(i)&&h('div',{className:'puntua'},dest.get(i).map(p=>h('span',{className:'et p'},'🎯 '+(ps.length>1&&p.n?p.n+': ':'')+(p.t||'libre')+(p.c&&w.equipo>1?' · cada uno':''))))));
- if(soloBloques)return secciones;
- return [cab,...secciones,sin>0&&queSePuntua(w),sugeridos(w)].flat(2)}
+ return h('div',{className:'card'},b.error&&!b.leyendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Algo ha fallado (código: '+b.error.codigo+'). '+b.error.texto),h('div',{className:'row'},b.error.reintentable&&h('button',{type:'button',className:'pri',onclick:()=>procesar(b,b.error.modo)},'Reintentar'),h('button',{type:'button',onclick:()=>{b.error=null;pintar()}},'Escribirlo a mano'))),b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
 function tarjeta(w){
- return h('div',{className:'card'},cuerpoEntreno(w,true),
+ const hueco=h('div');
+ return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w),
+  w.tiene_foto&&h('button',{onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),hueco,
   h('button',{className:apuntando===w.id?'ancho':'pri ancho',style:'margin-bottom:8px',onclick:()=>{if(apuntando===w.id)apuntando=null;else{apuntando=w.id;formularios.delete(w.id);cargarTablon()}avisar('');pintar()}},apuntando===w.id?'Cerrar el resultado':'🏁 Apuntar mi resultado'),apuntando===w.id&&apuntar(w),h('button',{className:'ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'Ver ranking del día'),
   h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,equipo:w.equipo||1,partes:w.partes?.length?w.partes.map(x=>({...x})):(w.puntua?[{n:'',t:w.puntua,c:false}]:[]),teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
    me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()})))}
@@ -312,7 +280,7 @@ function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0];
  const mover=k=>()=>{const d=new Date(resDia+'T12:00');d.setDate(d.getDate()+k);irRanking(iso(d),null)};
  return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Día anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},bonita(resDia)),h('button',{onclick:mover(1),disabled:resDia>=iso(new Date()),'aria-label':'Día siguiente'},'›')),
   l.length>1&&h('div',{className:'row',style:'margin-bottom:12px'},l.map(x=>opcion(x.titulo,x.id===w.id,()=>irRanking(resDia,x.id)))),
-  !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):[h('div',{className:'card'},cuerpoEntreno(w,true)),clasificacion(w)]]}
+  !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):[h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),clasificacion(w)]]}
 
 /* ---- menú de inicio ---- */
 const TESOROS=[['🏋️','Hoy','hoy','#c9272d'],['📅','Calendario','cal','#1f5fbf'],['🏆','Ranking','res','#b36b00'],['💪','RMs','rm','#2c8a4b'],['📣','Tablón','tab','#6b3fa0'],['👥','Box','box','#0e7c86']];

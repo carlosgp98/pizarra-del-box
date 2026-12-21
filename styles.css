@@ -90,15 +90,3 @@ dialog.grande b{display:block;margin-bottom:8px}
 .sugeridos{border-top:1px solid var(--line);padding-top:10px;margin:10px 0}.sug{margin:8px 0}
 .parte{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:8px 10px}.parte legend{font:700 18px var(--disp);text-transform:uppercase;padding:0 4px}input[type=checkbox]{width:22px;height:22px;margin:0}
 .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 12px}.mt{min-width:0;aspect-ratio:1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;border:0;border-radius:16px;padding:14px;color:#fff;box-shadow:0 4px 10px #0003}.mt .ic{font-size:46px;line-height:1}.mt b{display:block;overflow-wrap:anywhere;font:700 20px var(--disp);text-transform:uppercase;line-height:1}.mt small{display:block;font:500 13px var(--body);opacity:.92;margin-top:5px}.ini{margin-bottom:10px}
-
-.cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}.cab h3{flex:1;min-width:0;font-size:24px}.etq{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
-.mini-h{order:2}.mini{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;display:block}
-.et{display:inline-block;font:700 13px var(--disp);letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
-.et.f{background:var(--ink);color:var(--bg);border-color:var(--ink)}.et.p{background:var(--acc);border-color:var(--acc);color:var(--on)}
-.bloque{border-left:5px solid var(--line);background:var(--bg);border-radius:6px 12px 12px 6px;padding:10px 12px;margin:10px 0}
-.bloque.am{border-color:#1f5fbf}.bloque.em{border-color:#b36b00}.bloque.ft{border-color:var(--acc)}.bloque.ta{border-color:#6b3fa0}.bloque.fu{border-color:#2c8a4b}
-.bh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}.bn{font:700 20px var(--disp);text-transform:uppercase;margin-right:2px}
-.ej{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.ej:last-of-type{border-bottom:0}
-.rp{font:700 24px var(--disp);min-width:40px;color:var(--acc);font-variant-numeric:tabular-nums}.mv{flex:1;min-width:0;overflow-wrap:anywhere}.pe{font-size:14px;color:var(--mut);white-space:nowrap}
-.nt{font-size:14px;color:var(--mut);font-style:italic;padding:3px 0}.puntua{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.prev{margin:0 0 10px}
