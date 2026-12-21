@@ -20,7 +20,7 @@ const HERRAMIENTA = {
     type: 'object',
     properties: {
       titulo: { type: 'string', description: 'Nombre corto de la sesión (vacío si no es un entreno)' },
-      texto: { type: 'string', description: 'Programación del entreno, bloques separados por líneas en blanco (vacío si no es un entreno)' },
+      texto: { type: 'string', description: FORMATO_TEXTO },
       equipo: { type: 'integer', description: 'Personas por equipo: 1 individual, 2 parejas, 3 o 4' },
       partes: {
         type: 'array',
@@ -39,12 +39,20 @@ const HERRAMIENTA = {
   },
 };
 
+const FORMATO_TEXTO =
+  'Programación del entreno (vacío si no es un entreno). Bloques separados por UNA línea en blanco. ' +
+  'Primera línea de cada bloque: "## NOMBRE" o "## NOMBRE · formato", p. ej. "## CALENTAMIENTO", "## FUERZA", ' +
+  '"## WOD · AMRAP 12 min", "## WOD · For time · TC 15", "## FINISHER · EMOM 10". ' +
+  'Después, UNA línea por ejercicio con las repeticiones o series primero: "21 Thrusters (43/30 kg)", ' +
+  '"5x3 Back squat @ 80%", "10 Pull-ups". Pesos entre paréntesis o tras @. ' +
+  'Las notas y descansos van en su propia línea sin número delante, p. ej. "Descanso 2 min entre series". Nada de listas con guiones.';
+
 const INSTRUCCIONES =
   'La imagen es la pizarra de una clase de CrossFit. Transcribe en español SOLO la programación del entreno ' +
   '(calentamiento, fuerza, técnica, WOD), sin inventar nada. IGNORA por completo lo que se refiera a personas: ' +
   'nombres, apodos, iniciales, listas de asistentes, tiempos, rondas, pesos levantados, rankings y cualquier ' +
   'resultado apuntado. Conserva los pesos y tiempos prescritos por el entreno (RX, escalado, time cap). ' +
-  'Mantén abreviaturas (AMRAP, EMOM, RM, T2B...). Si algo no se lee, escribe [?]. ' + REGLAS +
+  'Mantén abreviaturas (AMRAP, EMOM, RM, T2B...). Si algo no se lee, escribe [?]. Formato del campo texto: ' + FORMATO_TEXTO + ' ' + REGLAS +
   ' Responde llamando a la herramienta guardar_entreno. ' +
   'Si no es una pizarra de entreno, deja titulo y texto vacíos y partes como lista vacía.';
 
