@@ -114,15 +114,20 @@ function vCal(){const y=mes.getFullYear(),m=mes.getMonth(),ini=(new Date(y,m,1).
 
 /* ---- marcas ---- */
 let barra=20;try{if(localStorage.getItem('barra')==='15')barra=15}catch(e){}
-const DISCOS=[[20,'#1f5fbf','#fff'],[15,'#f2c200','#17191c'],[10,'#2c8a4b','#fff'],[5,'#111','#fff'],[2.5,'#666','#fff'],[1,'#a8e6a1','#17191c'],[.5,'#fff','#17191c']];
-function discos(kg){let l=(kg-barra)/2;const out=[];if(l<0)return[h('span',{className:'mut'},'menos que la barra')];
- for(const[p,fondo,letra]of DISCOS)while(l>=p){out.push(h('span',{className:'disco',style:'background:'+fondo+';color:'+letra},String(p).replace('.',',')));l-=p}
- return out.length?out:[h('span',{className:'mut'},'solo barra')]}
+/* kilos, color, color del número, ancho y alto en el dibujo */
+const DISCOS=[[20,'#1f5fbf','#fff',22,84],[15,'#f2c200','#17191c',20,76],[10,'#2c8a4b','#fff',18,68],[5,'#111','#fff',16,56],[2.5,'#666','#fff',15,46],[1,'#a8e6a1','#17191c',14,38],[.5,'#fff','#17191c',14,32]];
+/* la barra vista de frente: el disco más pesado va junto al tope y los dos lados son iguales */
+function dibujoBarra(kg,compacta){let l=(kg-barra)/2;if(l<0)return h('span',{className:'mut'},'Menos que la barra de '+barra+' kg');
+ const lado=[];for(const d of DISCOS)while(l>=d[0]){lado.push(d);l-=d[0]}
+ const e=compacta?.8:1,ancho=lado.reduce((s,d)=>s+d[3]*e+1.5,0),manga=Math.max(compacta?44:78,ancho+12),centro=compacta?34:110,W=2*(manga+5)+centro,H=88*e+4,cy=H/2,n=v=>String(v).replace('.',',');
+ let s=`<rect class="eje" x="${manga}" y="${cy-2.5}" width="${centro+10}" height="5"/><rect class="manga" x="1" y="${cy-4.5}" width="${manga}" height="9" rx="2"/><rect class="manga" x="${W-manga-1}" y="${cy-4.5}" width="${manga}" height="9" rx="2"/><rect class="tope" x="${manga}" y="${cy-9}" width="5" height="18" rx="1.5"/><rect class="tope" x="${W-manga-5}" y="${cy-9}" width="5" height="18" rx="1.5"/>`;
+ let x=1;for(const[p,fondo,letra,a,al]of lado){const w=a*e,alto=al*e;for(const izq of[W-manga+x-1,manga-x-w+1]){const cx=izq+w/2;s+=`<rect class="plato" x="${izq}" y="${cy-alto/2}" width="${w}" height="${alto}" rx="3" fill="${fondo}"/><text x="${cx}" y="${cy}" fill="${letra}" font-size="${p%1?11*e+1:14*e+1}" text-anchor="middle" dominant-baseline="central"${p%1?` transform="rotate(-90 ${cx} ${cy})"`:''}>${n(p)}</text>`}x+=w+1.5}
+ return h('div',{className:'barra',role:'img','aria-label':lado.length?'Barra de '+barra+' kg con '+lado.map(d=>n(d[0])).join(' + ')+' por lado':'Solo la barra de '+barra+' kg',innerHTML:`<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`})}
 function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table');
  const botones=[20,15].map(b=>h('button',{onclick:()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}},'Barra '+b+' kg'));
  botones.forEach((e,i)=>{const sel=[20,15][i]===barra;e.className=sel?'elegida':'';e.setAttribute('aria-pressed',sel)});
- titulo.textContent='Discos por lado, barra de '+barra+' kg';
- cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},p+'%'),h('td',{},k+' kg'),h('td',{},discos(k)))}));
+ titulo.textContent='Barra de '+barra+' kg con sus discos';
+ cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},h('span',{className:'mut'},p+' %'),h('b',{},k+' kg')),h('td',{},dibujoBarra(k,true)))}));
  return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
 const enKg=v=>Number(v).toLocaleString('es-ES')+' kg';
 const abiertos=new Set();
@@ -238,7 +243,7 @@ function sugeridos(w){const l=porcentajesDelWod(w.texto);if(!l.length)return fal
  const con=l.filter(x=>rm(x.mov));
  const cambia=b=>{const o=opcion('Barra '+b,barra===b,()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()});o.classList.add('chico');return o};
  return h('div',{className:'card sugeridos'},h('div',{className:'row'},h('h3',{className:'grow'},'Tus pesos'),con.length>0&&[20,15].map(cambia)),
-  con.map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('span',{},x.mov+' ',h('span',{className:'mut'},'al '+x.p+' %')),h('b',{className:'kilos'},k+' kg'),h('div',{className:'lado'},h('span',{className:'mut'},'Por lado '),discos(k)))}),
+  con.map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('span',{},x.mov+' ',h('span',{className:'mut'},'al '+x.p+' %')),h('b',{className:'kilos'},k+' kg'),h('div',{className:'lado'},dibujoBarra(k)))}),
   faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en Yo › Mis RM para ver tus kilos.'))}
 /* ---- RX y escalado ---- */
 /* pesos prescritos en el texto: «12 deadlift 80/55 kg», «thrusters (43/30)», «clean @ 60 kg» */
