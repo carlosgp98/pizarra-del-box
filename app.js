@@ -132,10 +132,11 @@ function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.n
  const porMov=new Map();for(const r of rms)porMov.set(r.nombre,[...(porMov.get(r.nombre)||[]),r]);
  const alternar=(k,t)=>{const b=h('button',{type:'button',id:'v-'+k,className:'chico',onclick:()=>{abiertos.has(k)?abiertos.delete(k):abiertos.add(k);pintar()}},t);b.setAttribute('aria-expanded',String(abiertos.has(k)));return b};
  return [h('h2',{},visto?'RM':'Mis marcas'),rms.length?[...porMov].map(([nombre,l])=>{const mejor=l.reduce((a,b)=>Number(b.valor)>Number(a.valor)?b:a),c=porcentajes(Number(mejor.valor)),kp='p|'+nombre,kh='h|'+nombre;c.hidden=!abiertos.has(kp);
-  return h('div',{className:'card marca'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},nombre),h('div',{className:'mut'},'Mejor marca, '+conAno(mejor.fecha))),h('b',{className:'kilos'},enKg(mejor.valor))),
+  const km='m|'+nombre,abierta=abiertos.has(km),cab=alternar(km,'');cab.className='desplegar';cab.append(h('span',{className:'grow'},h('b',{className:'mov'},nombre),h('span',{className:'mut'},'Mejor marca, '+conAno(mejor.fecha))),h('b',{className:'kilos'},enKg(mejor.valor)),h('span',{className:'flecha','aria-hidden':'true'}));
+  return h('div',{className:'card marca'},cab,abierta&&h('div',{className:'detalle'},
    grafica(nombre,l),
    h('div',{className:'row'},alternar(kp,'Porcentajes'),alternar(kh,'Historial ('+l.length+')')),c,
-   abiertos.has(kh)&&h('ul',{className:'historial'},l.map(r=>h('li',{},h('span',{className:'grow'},conAno(r.fecha)),h('b',{},enKg(r.valor)),quitar(r)))))}):h('p',{className:'mut'},'Sin RM todavía.')]}
+   abiertos.has(kh)&&h('ul',{className:'historial'},l.map(r=>h('li',{},h('span',{className:'grow'},conAno(r.fecha)),h('b',{},enKg(r.valor)),quitar(r))))))}):h('p',{className:'mut'},'Sin RM todavía.')]}
 const conAno=f=>new Date(f+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
 /* progreso de un movimiento: la mejor marca de cada día, con el tiempo a escala. El historial es su versión en texto */
 function grafica(nombre,l){const dias=new Map();for(const r of l)dias.set(r.fecha,Math.max(Number(r.valor),dias.get(r.fecha)||0));
@@ -388,7 +389,7 @@ function pintarNav(){const n=$('nav'),ver=!!me?.aprobado&&!borrador,p=pendientes
  n.replaceChildren(...(ver?SECCIONES:[]).map(([k,t,svg])=>{const b=h('button',{type:'button',id:'nav-'+k,onclick:()=>irA(k)},h('span',{'aria-hidden':'true',innerHTML:'<svg viewBox="0 0 24 24">'+svg+'</svg>'}),t,k==='yo'&&p>0&&h('span',{className:'globo','aria-label':p+' pendientes de aprobar'},String(p)));
   if(k===tab)b.setAttribute('aria-current','page');return b}))}
 let confirmadoNuevo=false;
-function irA(k){tab=k;yoSec='rm';diaHoy=null;if(k==='cal')mes=new Date(dia+'T12:00');confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+function irA(k){tab=k;yoSec='rm';abiertos.clear();diaHoy=null;if(k==='cal')mes=new Date(dia+'T12:00');confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
 const VISTAS={hoy:vHoy,cal:vCal,res:vRanking,tab:vTablon,yo:vYo};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');

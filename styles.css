@@ -125,7 +125,9 @@ button,.btn{min-height:44px}.btn{display:inline-flex;align-items:center}
 .filtro{margin-bottom:8px}.filtro button{padding:8px 4px}
 .tira .es-hoy{border-color:var(--line)}
 /* marcas y su progreso */
-.marca .kilos{font:700 32px/1 var(--disp)}.marca .row+*{margin-top:8px}
+.marca{padding:0}.desplegar{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:none;text-align:left}.desplegar .mov{display:block;font:700 19px/1.2 var(--disp);text-transform:uppercase}.desplegar .kilos{font:700 28px/1 var(--disp);white-space:nowrap}
+.flecha{width:9px;height:9px;flex:none;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}[aria-expanded=true]>.flecha{transform:translateY(2px) rotate(225deg)}
+.detalle{padding:0 14px 14px}
 .lectura{margin:10px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
 .grafica{touch-action:pan-y;margin-bottom:8px}.grafica svg{display:block;width:100%;height:auto}
 .grafica text{fill:var(--mut);font:500 11px var(--body);font-variant-numeric:tabular-nums}
