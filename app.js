@@ -9,7 +9,7 @@ let yo=null,me=null,atletas=[],entrenos=[],marcas=[];
 let tab='menu',dia=iso(new Date()),mes=new Date(),visto=null,borrador=null,nom=null,registro=false;
 
 function avisar(t){const a=$('aviso');a.textContent=t;a.style.display=t?'block':'none';if(t)scrollTo(0,0)}
-const fallo=e=>{console.error(e);avisar('No se ha podido completar. Comprueba tu conexión y vuelve a intentarlo.')};
+const fallo=e=>{console.error(e);avisar('Algo ha fallado (código: '+(e?.code||e?.status||e?.context?.status||e?.name||'ERR')+'). Comprueba tu conexión y vuelve a intentarlo.')};
 /* supabase-js devuelve los errores en vez de lanzarlos */
 async function q(consulta){const {data,error}=await consulta;if(error)throw error;return data}
 async function hacer(consulta,mensaje){try{await q(consulta);await recargar();avisar(mensaje||'')}catch(e){fallo(e)}}
@@ -49,17 +49,24 @@ function vAcceso(){
 const salir=()=>h('button',{onclick:()=>sb.auth.signOut()},'Cerrar sesión');
 
 /* ---- entrenos ---- */
+/* IA: el fallo se explica con un código y se puede reintentar */
+async function errorIA(e){const est=e?.context?.status;
+ if(!est)return{codigo:'IA-RED',texto:'No hay conexión con el servidor.',reintentable:true};
+ const t={400:'La foto o el texto no son válidos.',401:'Tu cuenta aún no está aprobada o tu sesión ha caducado. Cierra sesión y vuelve a entrar.',429:'La IA está saturada. Espera un momento.',502:'La IA no ha podido leerlo. Suele arreglarse reintentando.'}[est]||'Error del servidor.';
+ return{codigo:'IA-'+est,texto:t,reintentable:est!==400&&est!==401}}
+async function llamarIA(body){for(let i=0;;i++){const{data,error}=await sb.functions.invoke('leer-pizarra',{body});if(!error)return data;
+  const info=await errorIA(error);if(i<1&&info.reintentable){await new Promise(r=>setTimeout(r,1500));continue}throw Object.assign(error,{info})}}
+async function procesar(b,modo){b.error=null;b.leyendo=true;avisar('');if(borrador===b)pintar();
+ try{const data=await llamarIA(modo==='foto'?{imagen:b.foto.split(',')[1]}:{texto:b.texto.slice(0,5000)});
+  if(modo==='foto'){b.titulo=data.titulo||'';b.texto=data.texto||'';if(!b.texto)avisar('No he encontrado un entreno en la foto. Escríbelo a mano o sube otra.')}
+  b.partes=limpiarPartes(data.partes);b.equipo=limpiarEquipo(data.equipo)}
+ catch(e){console.error(e);b.error={...(e.info||{codigo:'IA-'+(e?.name||'ERR'),texto:'Algo ha fallado.',reintentable:true}),modo}}
+ b.leyendo=false;if(borrador===b)pintar()}
 async function leerPizarra(file){
  avisar('');let foto;
  try{foto=await reducir(file,1400,230000)}catch(e){return avisar('No puedo abrir esa imagen. Prueba con una foto JPG o PNG.')}
- const b=borrador={fecha:dia,titulo:'',texto:'',foto,leyendo:true};pintar();
- try{const {data,error}=await sb.functions.invoke('leer-pizarra',{body:{imagen:foto.split(',')[1]}});
-  if(error)throw error;b.titulo=data.titulo||'';b.texto=data.texto||'';b.partes=limpiarPartes(data.partes);b.equipo=limpiarEquipo(data.equipo);
-  if(!b.texto)avisar('No he encontrado un entreno en la foto. Escríbelo a mano o sube otra.')}
- catch(e){console.error(e);avisar('No se ha podido leer la foto. Puedes escribirlo a mano.')}
- b.leyendo=false;if(borrador===b)pintar()}
+ const b=borrador={fecha:dia,titulo:'',texto:'',foto,leyendo:true};pintar();procesar(b,'foto')}
 const PUNTUA={'Tiempo':'Tu tiempo: 12:34','Rondas + reps':'Rondas y reps: 8 + 5','Repeticiones':'Tus reps: 120','Peso (kg)':'Tu peso: 70 kg','Calorías':'Tus calorías: 85','Distancia':'Tu distancia: 2000 m','Sin puntuación':'Nota opcional: hecho, RX, escalado…'};
-async function analizarTexto(texto){const{data,error}=await sb.functions.invoke('leer-pizarra',{body:{texto:texto.slice(0,5000)}});if(error)throw error;return data}
 function editor(){const b=borrador;
  const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>b.texto=x.value}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
  const ok=h('button',{id:'gd',className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');
@@ -69,7 +76,7 @@ function editor(){const b=borrador;
   try{const w=await q((b.id?sb.from('entrenos').update(fila).eq('id',b.id):sb.from('entrenos').insert(fila)).select().single());
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
    dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
- return h('div',{className:'card'},b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
+ return h('div',{className:'card'},b.error&&!b.leyendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Algo ha fallado (código: '+b.error.codigo+'). '+b.error.texto),h('div',{className:'row'},b.error.reintentable&&h('button',{type:'button',className:'pri',onclick:()=>procesar(b,b.error.modo)},'Reintentar'),h('button',{type:'button',onclick:()=>{b.error=null;pintar()}},'Escribirlo a mano'))),b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
 function tarjeta(w){
  const hueco=h('div');
  return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w),
@@ -263,8 +270,7 @@ function editorPartes(b){b.partes=b.partes||[];
   b.partes.map((p,i)=>{const n=h('input',{id:'pn'+i,value:p.n,maxLength:40,placeholder:'Nombre: Fuerza, WOD…',oninput:()=>p.n=n.value}),t=h('select',{id:'pt'+i,onchange:()=>p.t=t.value},h('option',{value:''},'Texto libre'),Object.keys(PUNTUA).map(k=>h('option',{value:k,selected:p.t===k},k))),c=h('input',{id:'pc'+i,type:'checkbox',checked:p.c,onchange:()=>p.c=c.checked});
    return h('fieldset',{className:'parte'},h('legend',{},'Parte '+(i+1)),n,t,(b.equipo||1)>1&&h('label',{className:'row'},c,'Cada uno apunta lo suyo'),h('button',{type:'button',onclick:()=>{b.partes.splice(i,1);pintar()}},'Quitar parte'))}),
   b.partes.length<6&&h('button',{type:'button',className:'ancho',style:'margin-bottom:10px',onclick:()=>{b.partes.push({n:'',t:'',c:false});pintar()}},'+ Añadir parte'),
-  h('button',{type:'button',className:'ancho',style:'margin-bottom:12px',disabled:!!b.leyendo,onclick:async()=>{if(!b.texto.trim())return avisar('Escribe primero el entreno.');b.leyendo=true;avisar('');pintar();
-    try{const r=await analizarTexto(b.texto);b.partes=limpiarPartes(r.partes);b.equipo=limpiarEquipo(r.equipo)}catch(e){console.error(e);avisar('No se ha podido analizar. Añade las partes a mano.')}b.leyendo=false;pintar()}},'✨ Analizar el texto con IA'))}
+  h('button',{type:'button',className:'ancho',style:'margin-bottom:12px',disabled:!!b.leyendo,onclick:()=>{if(!b.texto.trim())return avisar('Escribe primero el entreno.');procesar(b,'texto')}},'✨ Analizar el texto con IA'))}
 function vApuntar(){const w=entrenos.find(x=>x.id===apuntando);if(!w){apuntando=null;return null}
  return [h('button',{onclick:()=>{apuntando=null;pintar()}},'‹ Volver'),h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),apuntar(w)]}
 function irRanking(fecha,wod){apuntando=null;tab='res';resDia=fecha;resWod=wod;resParte=0;formularios.clear();avisar('');scrollTo(0,0);pintar();cargarTablon()}
