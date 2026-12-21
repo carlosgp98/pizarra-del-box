@@ -81,13 +81,17 @@ function tarjeta(w){
  const hueco=h('div');
  return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w),
   w.tiene_foto&&h('button',{onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),hueco,
-  h('button',{className:'pri ancho',style:'margin-bottom:8px',onclick:()=>{apuntando=w.id;formularios.delete(w.id);avisar('');scrollTo(0,0);pintar();cargarTablon()}},'🏁 Apuntar mi resultado'),h('button',{className:'ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'Ver ranking del día'),
+  h('button',{className:apuntando===w.id?'ancho':'pri ancho',style:'margin-bottom:8px',onclick:()=>{if(apuntando===w.id)apuntando=null;else{apuntando=w.id;formularios.delete(w.id);cargarTablon()}avisar('');pintar()}},apuntando===w.id?'Cerrar el resultado':'🏁 Apuntar mi resultado'),apuntando===w.id&&apuntar(w),h('button',{className:'ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'Ver ranking del día'),
   h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,equipo:w.equipo||1,partes:w.partes?.length?w.partes.map(x=>({...x})):(w.puntua?[{n:'',t:w.puntua,c:false}]:[]),teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
    me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()})))}
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
 function subir(){return h('div',{className:'row',style:'margin-bottom:12px'},archivo('Subir foto de la pizarra',leerPizarra,'pri'),h('button',{onclick:()=>{borrador={fecha:dia,titulo:'',texto:''};pintar()}},'Escribir a mano'))}
+let anadiendo=false;
 function vHoy(){dia=iso(new Date());const l=delDia(dia);
- return [h('h2',{},bonita(dia)),subir(),...(l.length?l.map(tarjeta):[h('p',{className:'mut'},'Aún no hay entreno hoy. Sube la foto de la pizarra.')])]}
+ return [h('h2',{},bonita(dia)),...(l.length?l.map(tarjeta):[h('p',{className:'mut'},'Aún no hay entreno hoy. Sube la foto de la pizarra.')]),
+  !l.length||confirmadoNuevo?[l.length>0&&h('h3',{},'Añadir otro entreno'),subir()]:
+  anadiendo?h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de hoy'+(l.some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+l.map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{confirmadoNuevo=true;anadiendo=false;pintar()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{anadiendo=false;pintar()}},'No'))):
+  h('button',{className:'ancho',onclick:()=>{anadiendo=true;pintar()}},'➕ Añadir otro entreno')]}
 function vCal(){const y=mes.getFullYear(),m=mes.getMonth(),ini=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
  const g=h('div',{className:'cal'},['L','M','X','J','V','S','D'].map(d=>h('b',{},d)),Array.from({length:ini},()=>h('span')),Array.from({length:n},(_,i)=>{const f=iso(new Date(y,m,i+1)),c=delDia(f).length;return h('button',{className:(c?'has ':'')+(f===dia?'sel':''),'aria-label':bonita(f)+(c?', con entreno':''),onclick:()=>{dia=f;pintar()}},String(i+1))}));
  const mover=k=>()=>{mes=new Date(y,m+k,1);pintar()};
@@ -271,8 +275,6 @@ function editorPartes(b){b.partes=b.partes||[];
    return h('fieldset',{className:'parte'},h('legend',{},'Parte '+(i+1)),n,t,(b.equipo||1)>1&&h('label',{className:'row'},c,'Cada uno apunta lo suyo'),h('button',{type:'button',onclick:()=>{b.partes.splice(i,1);pintar()}},'Quitar parte'))}),
   b.partes.length<6&&h('button',{type:'button',className:'ancho',style:'margin-bottom:10px',onclick:()=>{b.partes.push({n:'',t:'',c:false});pintar()}},'+ Añadir parte'),
   h('button',{type:'button',className:'ancho',style:'margin-bottom:12px',disabled:!!b.leyendo,onclick:()=>{if(!b.texto.trim())return avisar('Escribe primero el entreno.');procesar(b,'texto')}},'✨ Analizar el texto con IA'))}
-function vApuntar(){const w=entrenos.find(x=>x.id===apuntando);if(!w){apuntando=null;return null}
- return [h('button',{onclick:()=>{apuntando=null;pintar()}},'‹ Volver'),h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),apuntar(w)]}
 function irRanking(fecha,wod){apuntando=null;tab='res';resDia=fecha;resWod=wod;resParte=0;formularios.clear();avisar('');scrollTo(0,0);pintar();cargarTablon()}
 function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0];
  const mover=k=>()=>{const d=new Date(resDia+'T12:00');d.setDate(d.getDate()+k);irRanking(iso(d),null)};
@@ -281,26 +283,22 @@ function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0];
   !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):[h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),clasificacion(w)]]}
 
 /* ---- menú de inicio ---- */
-const TESOROS=[['🏋️','Hoy','hoy','#c9272d'],['🏁','Apuntar resultado','apuntar','#17191c'],['📅','Calendario','cal','#1f5fbf'],['🏆','Ranking','res','#b36b00'],['💪','RMs','rm','#2c8a4b'],['📣','Tablón','tab','#6b3fa0'],['👥','Box','box','#0e7c86'],['➕','Añadir entreno','nuevo','#555b63']];
+const TESOROS=[['🏋️','Hoy','hoy','#c9272d'],['📅','Calendario','cal','#1f5fbf'],['🏆','Ranking','res','#b36b00'],['💪','RMs','rm','#2c8a4b'],['📣','Tablón','tab','#6b3fa0'],['👥','Box','box','#0e7c86']];
 let confirmadoNuevo=false;
-function irA(k){tab=k;confirmadoNuevo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
-const irMenu=()=>{confirmadoNuevo=false;borrador=null;apuntando=null;tab='menu';avisar('');pintar();scrollTo(0,0)};
+function irA(k){tab=k;confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+const irMenu=()=>{confirmadoNuevo=false;anadiendo=false;borrador=null;apuntando=null;tab='menu';avisar('');pintar();scrollTo(0,0)};
 const inicioBtn=()=>h('button',{className:'ini',onclick:irMenu},'⌂ Menú');
 function vMenu(){const hoy=entrenos.filter(w=>w.fecha===iso(new Date()));
- const sub={hoy:hoy.length?hoy[0].titulo:'Sin entreno todavía',apuntar:'Tu marca de hoy',cal:'Todos los entrenos',res:'Resultados del día',rm:'Tus kilos y discos',tab:'Logros de la semana',box:'Perfiles del box',nuevo:'Foto o a mano'};
+ const sub={hoy:hoy.length?hoy[0].titulo:'Sube el entreno y apunta tu marca',cal:'Todos los entrenos',res:'Resultados del día',rm:'Tus kilos y discos',tab:'Logros de la semana',box:'Perfiles del box'};
  const abrir=k=>()=>{avisar('');
-  if(k==='apuntar'){if(hoy.length!==1){avisar(hoy.length?'Hoy hay varios entrenos: elige uno.':'Hoy no hay entreno guardado.');return irA('hoy')}
-   irA('hoy');apuntando=hoy[0].id;formularios.delete(hoy[0].id);pintar();cargarTablon();return scrollTo(0,0)}
   irA(k)};
  return [h('h2',{style:'margin:6px 0 12px'},'Hola, '+(atletas.find(a=>a.id===yo)?.nombre||'atleta')),h('div',{className:'menu'},TESOROS.map(([ic,t,k,c])=>h('button',{type:'button',className:'mt',style:'background:'+c,onclick:abrir(k)},h('span',{className:'ic'},ic),h('span',{},h('b',{},t),h('small',{},sub[k])))))]}
-function vAnadir(){dia=iso(new Date());const ya=delDia(dia);
- return [h('h2',{},bonita(dia)),ya.length&&!confirmadoNuevo?h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de hoy'+(ya.some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+ya.map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{confirmadoNuevo=true;pintar()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:irMenu},'No, volver'))):subir()]}
-const VISTAS={menu:['Menú',vMenu],nuevo:['Añadir entreno',vAnadir],hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['RMs',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
+const VISTAS={menu:['Menú',vMenu],hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['RMs',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
  if(!yo)return vAcceso();
  if(!me?.aprobado)return h('div',{className:'card'},h('p',{},'Tu cuenta está pendiente de que el administrador la apruebe.'),h('div',{className:'row'},h('button',{className:'pri',onclick:recargar},'Comprobar de nuevo'),salir()));
- return [tab!=='menu'&&!borrador&&!apuntando&&inicioBtn(),borrador?editor():apuntando?vApuntar():VISTAS[tab][1]()]}
+ return [tab!=='menu'&&!borrador&&inicioBtn(),borrador?editor():VISTAS[tab][1]()]}
 function pintar(){const activo=document.activeElement?.id,y=scrollY;
  const escrito=[...$('vista').querySelectorAll('input[id^="r"],input[id^="a"]')].map(i=>[i.id,i.value]);
  $('vista').replaceChildren(...[contenido()].flat(9).filter(Boolean));
