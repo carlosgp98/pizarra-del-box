@@ -6,9 +6,11 @@ const bonita=s=>new Date(s+'T12:00').toLocaleDateString('es-ES',{weekday:'long',
 const configurada=!CONFIG.url.includes('TU-PROYECTO');
 const sb=configurada?supabase.createClient(CONFIG.url,CONFIG.key):null;
 let yo=null,me=null,atletas=[],entrenos=[],marcas=[];
-let tab='menu',dia=iso(new Date()),mes=new Date(),visto=null,borrador=null,nom=null,registro=false;
+let tab='hoy',dia=iso(new Date()),mes=new Date(),visto=null,borrador=null,nom=null,registro=false;
 
-function avisar(t){const a=$('aviso');a.textContent=t;a.style.display=t?'block':'none';if(t)scrollTo(0,0)}
+/* con el panel abierto, los avisos salen junto a su botón de guardar */
+let avisoPanel='';
+function avisar(t){if(apuntando){avisoPanel=t;if($('p-aviso'))$('p-aviso').textContent=t;return}const a=$('aviso');a.textContent=t;a.style.display=t?'block':'none';if(t)scrollTo(0,0)}
 const fallo=e=>{console.error(e);avisar('Algo ha fallado (código: '+(e?.code||e?.status||e?.context?.status||e?.name||'ERR')+'). Comprueba tu conexión y vuelve a intentarlo.')};
 /* supabase-js devuelve los errores en vez de lanzarlos */
 async function q(consulta){const {data,error}=await consulta;if(error)throw error;return data}
@@ -24,7 +26,7 @@ async function recargar(){
     q(sb.from('entrenos').select('*').order('fecha',{ascending:false}).limit(1000)),
     q(sb.from('marcas').select('*').or('user_id.eq.'+(visto||yo)+',equipo.cs.{'+(visto||yo)+'}'))]);
    if(tab==='tab')todas=await datosTablon();
-   if(tab==='res')todas=(await q(sb.from('marcas').select('*').eq('fecha',resDia).neq('tipo','rm'))).map(m=>({...m,uid:m.user_id}));
+   if(tab==='res'){const d=resDia,l=await resultadosDe(d);if(tab==='res'&&d===resDia){todas=l;resCargado=d}}
   }
  }catch(e){fallo(e)}
  pintar()}
@@ -75,13 +77,13 @@ function editor(){const b=borrador;
   const fila={fecha:b.fecha,titulo:b.titulo.trim()||'Entreno',texto:b.texto,partes:limpiarPartes(b.partes),equipo:limpiarEquipo(b.equipo),puntua:limpiarPartes(b.partes)[0]?.t||'',tiene_foto:!!(b.foto||b.teniaFoto)};
   try{const w=await q((b.id?sb.from('entrenos').update(fila).eq('id',b.id):sb.from('entrenos').insert(fila)).select().single());
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
-   dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
+   dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;formularios.clear();avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
  return h('div',{className:'card'},b.error&&!b.leyendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Algo ha fallado (código: '+b.error.codigo+'). '+b.error.texto),h('div',{className:'row'},b.error.reintentable&&h('button',{type:'button',className:'pri',onclick:()=>procesar(b,b.error.modo)},'Reintentar'),h('button',{type:'button',onclick:()=>{b.error=null;pintar()}},'Escribirlo a mano'))),b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
 function tarjeta(w){
  const hueco=h('div');
  return h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w),
   w.tiene_foto&&h('button',{onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),hueco,
-  h('button',{className:apuntando===w.id?'ancho':'pri ancho',style:'margin-bottom:8px',onclick:()=>{if(apuntando===w.id)apuntando=null;else{apuntando=w.id;formularios.delete(w.id);cargarTablon()}avisar('');pintar()}},apuntando===w.id?'Cerrar el resultado':'🏁 Apuntar mi resultado'),apuntando===w.id&&apuntar(w),h('button',{className:'ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'Ver ranking del día'),
+  botonApuntar(w,true),h('button',{className:'ancho',style:'margin-bottom:8px',onclick:()=>irRanking(w.fecha,w.id)},'Ver ranking del día'),
   h('div',{className:'row'},h('button',{onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,equipo:w.equipo||1,partes:w.partes?.length?w.partes.map(x=>({...x})):(w.puntua?[{n:'',t:w.puntua,c:false}]:[]),teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
    me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()})))}
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
@@ -105,7 +107,7 @@ function discos(kg){let l=(kg-barra)/2;const out=[];if(l<0)return[h('span',{clas
  return out.length?out:[h('span',{className:'mut'},'solo barra')]}
 function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table');
  const botones=[20,15].map(b=>h('button',{onclick:()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}},'Barra '+b+' kg'));
- botones.forEach((e,i)=>{const sel=[20,15][i]===barra;e.className=sel?'pri':'';e.setAttribute('aria-pressed',sel)});
+ botones.forEach((e,i)=>{const sel=[20,15][i]===barra;e.className=sel?'elegida':'';e.setAttribute('aria-pressed',sel)});
  titulo.textContent='Discos por lado, barra de '+barra+' kg';
  cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},p+'%'),h('td',{},k+' kg'),h('td',{},discos(k)))}));
  return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
@@ -129,12 +131,18 @@ function gestion(a){const n=h('input',{id:'r-adm',value:a.nombre,maxLength:30});
   h('button',{onclick:()=>cambiar(a.id,{nombre:n.value.trim()||'Atleta'},'Nombre actualizado.')},'Cambiar nombre'),
   a.foto&&h('button',{onclick:()=>cambiar(a.id,{foto:''})},'Quitar foto'),
   botonBorrar('Eliminar usuario',async()=>{await q(sb.rpc('eliminar_usuario',{objetivo:a.id}));visto=null;await recargar();avisar('Usuario eliminado.')})))}
+let yoSec='rm';
+const pendientesDe=()=>me?.es_admin?atletas.filter(a=>!a.aprobado):[];
+function irYo(s){yoSec=s;avisar('');if(visto){visto=null;marcas=[];recargar()}pintar();scrollTo(0,0)}
+function vYo(){const p=pendientesDe().length;
+ return [h('div',{className:'tres'},[['rm','Mis RM'],['perfil','Perfil'],['box','Atletas'+(p?' ('+p+')':'')]].map(([k,t])=>opcion(t,yoSec===k,()=>irYo(k),'yo-'+k))),{rm:vRMs,perfil:vPerfil,box:vBox}[yoSec]()]}
+function vPerfil(){
+ const n=h('input',{id:'nom',value:nom??me.nombre,maxLength:30,oninput:()=>nom=n.value});
+ return h('div',{className:'card'},h('h3',{},'Mi perfil'),h('div',{className:'row'},foto(me),archivo('Cambiar foto',async f=>{try{cambiar(yo,{foto:await reducir(f,480,38000)},'Foto actualizada.')}catch(e){avisar('No puedo abrir esa imagen.')}})),campo('Nombre o apodo',n),h('div',{className:'row'},h('button',{className:'pri',onclick:()=>{const v=(nom??me.nombre).trim()||'Atleta';nom=null;cambiar(yo,{nombre:v},'Perfil guardado.')}},'Guardar perfil'),salir()))}
 function vBox(){
  if(visto){const a=atletas.find(x=>x.id===visto);if(a)return [h('button',{onclick:()=>ver(null)},'‹ Volver'),h('h2',{},a.nombre),me.es_admin&&gestion(a),...listaMarcas()]}
- const n=h('input',{id:'nom',value:nom??me.nombre,maxLength:30,oninput:()=>nom=n.value});
- const pendientes=atletas.filter(a=>!a.aprobado);
- return [h('div',{className:'card'},h('h3',{},'Mi perfil'),h('div',{className:'row'},foto(me),archivo('Cambiar foto',async f=>{try{cambiar(yo,{foto:await reducir(f,480,38000)},'Foto actualizada.')}catch(e){avisar('No puedo abrir esa imagen.')}})),campo('Nombre o apodo',n),h('div',{className:'row'},h('button',{className:'pri',onclick:()=>{const v=(nom??me.nombre).trim()||'Atleta';nom=null;cambiar(yo,{nombre:v},'Perfil guardado.')}},'Guardar perfil'),salir())),
-  me.es_admin&&pendientes.length&&[h('h2',{},'Pendientes de aprobar'),pendientes.map(a=>h('div',{className:'card row'},h('b',{className:'grow'},a.nombre),h('button',{className:'pri',onclick:()=>cambiar(a.id,{aprobado:true},a.nombre+' ya puede entrar.')},'Aprobar'),botonBorrar('Rechazar',async()=>{await q(sb.rpc('eliminar_usuario',{objetivo:a.id}));await recargar()})))],
+ const pendientes=pendientesDe();
+ return [pendientes.length>0&&[h('h2',{},'Pendientes de aprobar'),pendientes.map(a=>h('div',{className:'card row'},h('b',{className:'grow'},a.nombre),h('button',{className:'pri',onclick:()=>cambiar(a.id,{aprobado:true},a.nombre+' ya puede entrar.')},'Aprobar'),botonBorrar('Rechazar',async()=>{await q(sb.rpc('eliminar_usuario',{objetivo:a.id}));await recargar()})))],
   h('h2',{},'Atletas del box'),atletas.filter(a=>a.aprobado).map(a=>h('div',{className:'card row'},foto(a),h('b',{className:'grow'},a.nombre+(a.es_admin?' (admin)':'')),a.id!==yo&&h('button',{onclick:()=>ver(a.id)},me.es_admin?'Gestionar':'Ver RMs')))]}
 
 /* ---- tablón semanal ---- */
@@ -191,9 +199,10 @@ function sugeridos(w){const l=porcentajesDelWod(w.texto);if(!l.length)return fal
  return h('div',{className:'sugeridos'},h('h3',{},'🏋️ Tus pesos'),
   l.filter(x=>rm(x.mov)).map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('div',{},x.mov+' al '+x.p+'%: ',h('b',{},k+' kg')),h('div',{},h('span',{className:'mut'},'Por lado: '),discos(k)))}),
   l.length>faltan.length&&h('div',{className:'row'},[20,15].map(b=>opcion('Barra '+b+' kg',barra===b,()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}))),
-  faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en RMs para ver tus kilos.'))}
+  faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en Yo › Mis RM para ver tus kilos.'))}
 /* ---- resultados y ranking (separados del calendario) ---- */
-let resDia=iso(new Date()),resWod=null,resParte=0,apuntando=null;const formularios=new Map();
+let resDia=iso(new Date()),resWod=null,resParte=0,resCargado=null,entrenoAbierto=false,apuntando=null,panelListo=false;const formularios=new Map();
+const resultadosDe=async f=>(await q(sb.from('marcas').select('*').eq('fecha',f).neq('tipo','rm'))).map(m=>({...m,uid:m.user_id}));
 const nombreDe=id=>atletas.find(a=>a.id===id)?.nombre||'alguien que ya no está';
 const compas=m=>m.equipo||(m.companero?[m.companero]:[]);
 const miembros=m=>[m.uid||m.user_id||deQuien(),...compas(m)];
@@ -221,19 +230,35 @@ function leerValor(t,s){if(t==='Sin puntuación')return{v:'Hecho',num:null};
  if(UNIDAD[t])return a>0&&a<1e6?{v:a+' '+UNIDAD[t],num:a}:null;
  return{v:s.a.trim().slice(0,60),num:null}}
 const cara=a=>a.foto&&/^data:image\/jpeg/.test(a.foto)?h('img',{className:'av',src:a.foto,alt:''}):h('span',{className:'av'},(a.nombre||'?')[0].toUpperCase());
-const opcion=(texto,activa,fn)=>h('button',{type:'button',className:activa?'pri':'','aria-pressed':String(activa),onclick:fn},texto);
+const opcion=(texto,activa,fn,id='')=>h('button',{type:'button',id,className:activa?'elegida':'','aria-pressed':String(activa),onclick:fn},texto);
 function casillas(f,k,t,id){const s=estado(f,k);
- const num=(campo,label)=>{const i=h('input',{id:id+campo,type:'number',inputMode:UNIDAD[t]?'decimal':'numeric',min:0,step:'any',value:s[campo],placeholder:'0',oninput:()=>s[campo]=i.value});return h('label',{className:'grow casilla'},i,label)};
- if(t==='Tiempo')return[h('div',{className:'duo'},opcion('✅ Terminado',!s.cap,()=>{s.cap=false;pintar()}),opcion('⏱️ Time cap',s.cap,()=>{s.cap=true;pintar()})),s.cap?h('div',{className:'row'},num('c','reps completadas')):h('div',{className:'row'},num('a','minutos'),num('b','segundos'))];
+ const num=(campo,label)=>{const i=h('input',{id:id+campo,type:'number',inputMode:UNIDAD[t]?'decimal':'numeric',min:0,step:'any',value:s[campo],placeholder:'–',oninput:()=>s[campo]=i.value});return h('label',{className:'grow casilla'},i,label)};
+ if(t==='Tiempo')return[h('div',{className:'duo'},opcion('Terminado',!s.cap,()=>{s.cap=false;pintar()},id+'-fin'),opcion('Time cap',s.cap,()=>{s.cap=true;pintar()},id+'-cap')),s.cap?h('div',{className:'row'},num('c','reps completadas')):h('div',{className:'row'},num('a','minutos'),num('b','segundos'))];
  if(t==='Rondas + reps')return h('div',{className:'row'},num('a','rondas'),num('b','reps extra'));
  if(UNIDAD[t])return h('div',{className:'row'},num('a',UNIDAD[t]));
  if(t==='Sin puntuación')return h('p',{className:'mut'},'No se puntúa: se apunta como hecho.');
  const i=h('input',{id:id+'a',maxLength:60,value:s.a,placeholder:'Tu resultado',oninput:()=>s.a=i.value});return i}
+/* panel de resultado: carga antes lo que ya hubiera apuntado; al cerrarlo se conserva lo escrito */
+const botonApuntar=(w,principal,mio)=>h('button',{type:'button',id:'bt'+w.id,className:principal?'pri ancho':'ancho',style:'margin-bottom:8px',onclick:()=>abrirPanel(w)},mio?'Editar mi resultado':'🏁 Apuntar mi resultado');
+async function abrirPanel(w){avisar('');apuntando=w.id;avisoPanel='';panelListo=formularios.has(w.id);pintar();
+ if(panelListo)return;
+ try{const l=await resultadosDe(w.fecha);if(apuntando!==w.id)return;todas=l;panelListo=true}
+ catch(e){if(apuntando!==w.id)return;apuntando=null;fallo(e)}
+ pintar()}
+function cerrarPanel(){const id=apuntando;apuntando=null;avisoPanel='';pintar();$('bt'+id)?.focus({preventScroll:true})}
+function pintarPanel(){const d=$('panel'),w=me?.aprobado&&apuntando&&entrenos.find(x=>x.id===apuntando);
+ if(!w){apuntando=null;if(d.open)d.close();return d.replaceChildren()}
+ const y=d.querySelector('.p-cuerpo')?.scrollTop||0;
+ d.replaceChildren(h('div',{className:'p-cab'},h('div',{className:'grow'},h('h3',{},'Tu resultado'),h('div',{className:'mut'},w.titulo)),h('button',{type:'button',id:'p-x','aria-label':'Cerrar',onclick:cerrarPanel},'✕')),
+  ...(panelListo?apuntar(w):[h('div',{className:'p-cuerpo'},h('p',{className:'mut'},'Cargando…'))]));
+ if(!d.open)d.showModal();
+ d.querySelector('.p-cuerpo').scrollTop=y}
 function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,conPeso=partes.some(p=>p.t==='Peso (kg)');
  const otros=atletasBox().filter(a=>a.id!==yo);
  const gente=()=>[{id:yo,nombre:'Tú'},...(f.equipo?otros.filter(a=>f.con.has(a.id)):[])];
  const porPersona=p=>p.c&&f.equipo;
- const elegir=id=>{if(f.con.has(id))f.con.delete(id);else{if(tam>1&&f.con.size>=tam-1){if(tam===2)f.con.clear();else return avisar('Este WOD es en equipos de '+tam+'.')}f.con.add(id)}avisar('');pintar()};
+ const elegir=id=>{if(f.con.has(id))f.con.delete(id);else{if(tam>1&&f.con.size>=tam-1){if(tam===2)f.con.clear();else return avisar('Este WOD es en equipos de '+tam+'.')}f.con.add(id)}f.eligiendo=f.con.size<tam-1;avisar('');pintar()};
+ const completo=tam>1&&f.con.size>=tam-1&&!f.eligiendo;
  const guardarBtn=h('button',{type:'button',className:'pri ancho',onclick:async()=>{if(f.equipo&&!f.con.size)return avisar('Elige a tus compañeros de equipo.');
    let mal=false;const leer=(t,k)=>{const v=leerValor(t,estado(f,k));if(v===null)mal=true;return v||null};
    const res=partes.map((p,i)=>{if(!porPersona(p))return leer(p.t,i+'|');const per={};for(const a of gente()){const v=leer(p.t,i+'|'+a.id);if(v)per[a.id]=v}return Object.keys(per).length?{per}:null});
@@ -242,19 +267,20 @@ function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,con
    const texto=res.map((v,i)=>v&&((partes.length>1?partes[i].n+': ':'')+(v.per?Object.entries(v.per).map(([id,x])=>nombreDe(id)+' '+x.v).join(', '):v.v))).filter(Boolean).join(' · ').slice(0,400);
    const principal=res.find(v=>v&&!v.per&&v.num!=null);
    guardarBtn.disabled=true;
-   try{await guardarResultado(w,{tipo:'dia',nombre:w.titulo,fecha:w.fecha,wod:w.id,puntua:partes[0].t,res,valor:texto,num:principal?.num??null,cap:!!principal?.cap,rx:conPeso?f.rx:true,equipo:f.equipo?[...f.con]:[],pesos:!conPeso||f.rx?{}:Object.fromEntries(gente().map(a=>[a.id,(f.pesos[a.id]||'').trim().slice(0,80)]).filter(x=>x[1]))},f.mio);formularios.delete(w.id);apuntando=null;avisar('Resultado guardado.');irRanking(w.fecha,w.id)}catch(e){guardarBtn.disabled=false;fallo(e)}}},f.mio?'Actualizar mi resultado':'Guardar resultado');
+   try{await guardarResultado(w,{tipo:'dia',nombre:w.titulo,fecha:w.fecha,wod:w.id,puntua:partes[0].t,res,valor:texto,num:principal?.num??null,cap:!!principal?.cap,rx:conPeso?f.rx:true,equipo:f.equipo?[...f.con]:[],pesos:!conPeso||f.rx?{}:Object.fromEntries(gente().map(a=>[a.id,(f.pesos[a.id]||'').trim().slice(0,80)]).filter(x=>x[1]))},f.mio);formularios.delete(w.id);irRanking(w.fecha,w.id);avisar('Resultado guardado.')}catch(e){guardarBtn.disabled=false;fallo(e)}}},f.mio?'Actualizar mi resultado':'Guardar resultado');
  const ajeno=!f.mio&&todas.find(x=>x.tipo==='dia'&&x.wod===w.id&&compas(x).includes(yo));
- return h('div',{className:'card'},h('h3',{},'Tu resultado'),
+ return [h('div',{className:'p-cuerpo'},
   ajeno&&h('p',{},'✅ '+nombreDe(miembros(ajeno)[0])+' ya apuntó el resultado de vuestro equipo.'),
-  h('div',{className:'duo'},opcion('🙋 Individual',!f.equipo,()=>{f.equipo=false;pintar()}),opcion('🤝 En equipo',f.equipo,()=>{f.equipo=true;pintar()})),
-  f.equipo&&tam>1&&h('p',{className:'mut'},tam===2?'WOD por parejas: elige a tu compañero.':'WOD en equipos de '+tam+': elige a '+(tam-1)+' compañeros.'),
-  f.equipo&&(otros.length?h('div',{className:'cajones'},otros.map(a=>h('button',{type:'button',className:'cajon'+(f.con.has(a.id)?' elegido':''),'aria-pressed':String(f.con.has(a.id)),onclick:()=>elegir(a.id)},cara(a),h('span',{},a.nombre)))):h('p',{className:'mut'},'Todavía no hay más personas registradas.')),
-  conPeso&&h('div',{className:'duo'},opcion('RX',f.rx,()=>{f.rx=true;pintar()}),opcion('Escalado',!f.rx,()=>{f.rx=false;pintar()})),
+  h('div',{className:'duo'},opcion('Individual',!f.equipo,()=>{f.equipo=false;pintar()},'p-ind'),opcion(tam===2?'En pareja':'En equipo',f.equipo,()=>{f.equipo=true;pintar()},'p-eq')),
+  f.equipo&&completo&&h('div',{className:'con'},h('span',{className:'grow'},'Con ',h('b',{},[...f.con].map(nombreDe).join(', '))),h('button',{type:'button',onclick:()=>{f.eligiendo=true;pintar()}},'Cambiar')),
+  f.equipo&&!completo&&tam>1&&h('p',{className:'mut'},tam===2?'WOD por parejas: elige a tu compañero.':'WOD en equipos de '+tam+': elige a '+(tam-1)+' compañeros.'),
+  f.equipo&&!completo&&(otros.length?h('div',{className:'cajones'},otros.map(a=>h('button',{type:'button',id:'cj'+a.id,className:'cajon'+(f.con.has(a.id)?' elegido':''),'aria-pressed':String(f.con.has(a.id)),onclick:()=>elegir(a.id)},cara(a),h('span',{},a.nombre)))):h('p',{className:'mut'},'Todavía no hay más personas registradas.')),
+  conPeso&&h('div',{className:'duo'},opcion('RX',f.rx,()=>{f.rx=true;pintar()},'p-rx'),opcion('Escalado',!f.rx,()=>{f.rx=false;pintar()},'p-esc')),
   conPeso&&!f.rx&&h('div',{},h('div',{className:'mut'},gente().length>1?'Pesos de cada persona':'Tus pesos'),gente().map(a=>{const i=h('input',{id:'pz'+a.id,maxLength:80,value:f.pesos[a.id]||'',placeholder:'Ej. thruster 30 kg, banda verde',oninput:()=>f.pesos[a.id]=i.value});return h('label',{},a.nombre,i)})),
   partes.map((p,i)=>h('fieldset',{className:'parte'},h('legend',{},p.n||'Parte '+(i+1),p.t?' · '+p.t:''),
     porPersona(p)?gente().map((a,j)=>h('div',{},h('b',{},a.nombre),casillas(f,i+'|'+a.id,p.t,'v'+i+'-'+j))):casillas(f,i+'|',p.t,'v'+i))),
-  guardarBtn,
-  f.mio&&botonBorrar('Borrar mi resultado',async()=>{await borrarResultado(f.mio);formularios.delete(w.id);await cargarTablon()}))}
+  f.mio&&botonBorrar('Borrar mi resultado',async()=>{await borrarResultado(f.mio);formularios.delete(w.id);apuntando=null;await cargarTablon();avisar('Resultado borrado.')})),
+  h('div',{className:'p-pie'},h('p',{id:'p-aviso',className:'p-aviso',role:'status'},avisoPanel),guardarBtn)]}
 function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.length-1),p=partes[i],conPeso=partes.some(x=>x.t==='Peso (kg)');
  const filas=new Map();
  for(const m of todas.filter(m=>m.tipo==='dia'&&(m.wod?m.wod===w.id:m.fecha===w.fecha&&m.nombre===w.titulo))){const v=resDe(m)[i];if(!v)continue;
@@ -275,39 +301,45 @@ function editorPartes(b){b.partes=b.partes||[];
    return h('fieldset',{className:'parte'},h('legend',{},'Parte '+(i+1)),n,t,(b.equipo||1)>1&&h('label',{className:'row'},c,'Cada uno apunta lo suyo'),h('button',{type:'button',onclick:()=>{b.partes.splice(i,1);pintar()}},'Quitar parte'))}),
   b.partes.length<6&&h('button',{type:'button',className:'ancho',style:'margin-bottom:10px',onclick:()=>{b.partes.push({n:'',t:'',c:false});pintar()}},'+ Añadir parte'),
   h('button',{type:'button',className:'ancho',style:'margin-bottom:12px',disabled:!!b.leyendo,onclick:()=>{if(!b.texto.trim())return avisar('Escribe primero el entreno.');procesar(b,'texto')}},'✨ Analizar el texto con IA'))}
-function irRanking(fecha,wod){apuntando=null;tab='res';resDia=fecha;resWod=wod;resParte=0;formularios.clear();avisar('');scrollTo(0,0);pintar();cargarTablon()}
-function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0];
+function irRanking(fecha,wod){apuntando=null;tab='res';resDia=fecha;resWod=wod;resParte=0;resCargado=null;formularios.clear();avisar('');scrollTo(0,0);pintar();cargarTablon()}
+function vRanking(){const l=delDia(resDia),w=l.find(x=>x.id===resWod)||l[0],mio=w&&todas.some(m=>m.tipo==='dia'&&m.wod===w.id&&m.uid===yo);
  const mover=k=>()=>{const d=new Date(resDia+'T12:00');d.setDate(d.getDate()+k);irRanking(iso(d),null)};
  return [h('div',{className:'row'},h('button',{onclick:mover(-1),'aria-label':'Día anterior'},'‹'),h('h2',{className:'grow',style:'text-align:center'},bonita(resDia)),h('button',{onclick:mover(1),disabled:resDia>=iso(new Date()),'aria-label':'Día siguiente'},'›')),
   l.length>1&&h('div',{className:'row',style:'margin-bottom:12px'},l.map(x=>opcion(x.titulo,x.id===w.id,()=>irRanking(resDia,x.id)))),
-  !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):[h('div',{className:'card'},h('h3',{},w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w)),clasificacion(w)]]}
+  !w?h('p',{className:'mut'},'No hay WOD guardado este día.'):resCargado!==resDia?h('p',{className:'mut'},'Cargando resultados…'):[clasificacion(w),botonApuntar(w,!mio,mio)],
+   w&&h('details',{className:'card',open:entrenoAbierto,ontoggle:e=>entrenoAbierto=e.target.open},h('summary',{},'Ver el entreno: '+w.titulo),h('pre',{},w.texto),queSePuntua(w),sugeridos(w))]}
 
-/* ---- menú de inicio ---- */
-const TESOROS=[['🏋️','Hoy','hoy','#c9272d'],['📅','Calendario','cal','#1f5fbf'],['🏆','Ranking','res','#b36b00'],['💪','RMs','rm','#2c8a4b'],['📣','Tablón','tab','#6b3fa0'],['👥','Box','box','#0e7c86']];
+/* ---- secciones: barra fija abajo ---- */
+const SECCIONES=[
+ ['hoy','Hoy','<path d="M3 9.5v5M6.5 6.5v11M17.5 6.5v11M21 9.5v5M6.5 12h11"/>'],
+ ['cal','Calendario','<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.5V7M16 2.5V7"/>'],
+ ['res','Ranking','<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.5v1.5A3.5 3.5 0 0 0 7 11M17 6h3.5v1.5A3.5 3.5 0 0 1 17 11M12 15v5M8 20.5h8"/>'],
+ ['tab','Tablón','<path d="M4 10v4h3.5l9 5V5l-9 5zM7.5 14l1.5 6M20 10v4"/>'],
+ ['yo','Yo','<circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/>']];
+function pintarNav(){const n=$('nav'),ver=!!me?.aprobado&&!borrador,p=pendientesDe().length;n.hidden=!ver;document.body.classList.toggle('con-nav',ver);
+ n.replaceChildren(...(ver?SECCIONES:[]).map(([k,t,svg])=>{const b=h('button',{type:'button',id:'nav-'+k,onclick:()=>irA(k)},h('span',{'aria-hidden':'true',innerHTML:'<svg viewBox="0 0 24 24">'+svg+'</svg>'}),t,k==='yo'&&p>0&&h('span',{className:'globo','aria-label':p+' pendientes de aprobar'},String(p)));
+  if(k===tab)b.setAttribute('aria-current','page');return b}))}
 let confirmadoNuevo=false;
-function irA(k){tab=k;confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
-const irMenu=()=>{confirmadoNuevo=false;anadiendo=false;borrador=null;apuntando=null;tab='menu';avisar('');pintar();scrollTo(0,0)};
-const inicioBtn=()=>h('button',{className:'ini',onclick:irMenu},'⌂ Menú');
-function vMenu(){const hoy=entrenos.filter(w=>w.fecha===iso(new Date()));
- const sub={hoy:hoy.length?hoy[0].titulo:'Sube el entreno y apunta tu marca',cal:'Todos los entrenos',res:'Resultados del día',rm:'Tus kilos y discos',tab:'Logros de la semana',box:'Perfiles del box'};
- const abrir=k=>()=>{avisar('');
-  irA(k)};
- return [h('h2',{style:'margin:6px 0 12px'},'Hola, '+(atletas.find(a=>a.id===yo)?.nombre||'atleta')),h('div',{className:'menu'},TESOROS.map(([ic,t,k,c])=>h('button',{type:'button',className:'mt',style:'background:'+c,onclick:abrir(k)},h('span',{className:'ic'},ic),h('span',{},h('b',{},t),h('small',{},sub[k])))))]}
-const VISTAS={menu:['Menú',vMenu],hoy:['Hoy',vHoy],cal:['Calendario',vCal],res:['Ranking',vRanking],rm:['RMs',vRMs],tab:['Tablón',vTablon],box:['Box',vBox]};
+function irA(k){tab=k;yoSec='rm';confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+const VISTAS={hoy:vHoy,cal:vCal,res:vRanking,tab:vTablon,yo:vYo};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
  if(!yo)return vAcceso();
  if(!me?.aprobado)return h('div',{className:'card'},h('p',{},'Tu cuenta está pendiente de que el administrador la apruebe.'),h('div',{className:'row'},h('button',{className:'pri',onclick:recargar},'Comprobar de nuevo'),salir()));
- return [tab!=='menu'&&!borrador&&inicioBtn(),borrador?editor():VISTAS[tab][1]()]}
+ return borrador?editor():VISTAS[tab]()}
 function pintar(){const activo=document.activeElement?.id,y=scrollY;
  const escrito=[...$('vista').querySelectorAll('input[id^="r"],input[id^="a"]')].map(i=>[i.id,i.value]);
  $('vista').replaceChildren(...[contenido()].flat(9).filter(Boolean));
  escrito.forEach(([i,v])=>{if($(i))$(i).value=v});
+ pintarNav();pintarPanel();
  if(activo)$(activo)?.focus({preventScroll:true});scrollTo(0,y)}
+/* Esc, el botón atrás de Android o un toque fuera cierran el panel */
+$('panel').onclose=()=>{if(apuntando&&!$('panel').open)cerrarPanel()};
+$('panel').onclick=e=>{if(e.target===$('panel'))cerrarPanel()};
 
 if(sb){
  sb.auth.onAuthStateChange((_,sesion)=>{const id=sesion?.user.id||null;if(id===yo)return;
-  yo=id;me=null;atletas=[];entrenos=[];marcas=[];visto=null;borrador=null;tab='menu';avisar('');
+  yo=id;me=null;atletas=[];entrenos=[];marcas=[];visto=null;borrador=null;apuntando=null;formularios.clear();tab='hoy';avisar('');
   setTimeout(recargar,0)});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!borrador)recargar()});
 }
