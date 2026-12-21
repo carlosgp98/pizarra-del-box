@@ -70,20 +70,20 @@ async function leerPizarra(file){
  const b=borrador={fecha:dia,titulo:'',texto:'',foto,leyendo:true};pintar();procesar(b,'foto')}
 const PUNTUA={'Tiempo':'Tu tiempo: 12:34','Rondas + reps':'Rondas y reps: 8 + 5','Repeticiones':'Tus reps: 120','Peso (kg)':'Tu peso: 70 kg','Calorías':'Tus calorías: 85','Distancia':'Tu distancia: 2000 m','Sin puntuación':'Nota opcional: hecho, RX, escalado…'};
 function editor(){const b=borrador;
- const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>b.texto=x.value}),f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
+ const t=h('input',{id:'t',value:b.titulo,placeholder:'Ej. Fuerza + WOD',oninput:()=>b.titulo=t.value}),x=h('textarea',{id:'x',rows:10,value:b.texto,oninput:()=>{b.texto=x.value;verCargas()}}),cg=h('p',{className:'mut'}),verCargas=()=>{const l=cargasDe(b.texto);cg.textContent=l.length?'Pesos RX detectados: '+textoRX(l)+'.':b.texto.trim()?'No veo pesos RX en el texto. Si los hay, escríbelos así: 12 deadlift 80/55 kg.':''},f=h('input',{id:'f',type:'date',value:b.fecha,oninput:()=>b.fecha=f.value});
  const ok=h('button',{id:'gd',className:'pri',disabled:b.leyendo,onclick:async()=>{if(!b.fecha||!b.texto.trim())return avisar('Pon la fecha y el entreno antes de guardar.');
-  if(!b.id&&!b.ok&&!(confirmadoNuevo&&b.fecha===iso(new Date()))&&delDia(b.fecha).length){b.dup=true;pintar();return scrollTo(0,0)}
+  if(!b.id&&!b.ok&&!(confirmadoNuevo&&b.fecha===dia)&&delDia(b.fecha).length){b.dup=true;pintar();return scrollTo(0,0)}
   ok.disabled=true;
   const fila={fecha:b.fecha,titulo:b.titulo.trim()||'Entreno',texto:b.texto,partes:limpiarPartes(b.partes),equipo:limpiarEquipo(b.equipo),puntua:limpiarPartes(b.partes)[0]?.t||'',tiene_foto:!!(b.foto||b.teniaFoto)};
   try{const w=await q((b.id?sb.from('entrenos').update(fila).eq('id',b.id):sb.from('entrenos').insert(fila)).select().single());
    b.id=w.id;if(b.foto)await q(sb.from('fotos').upsert({entreno_id:w.id,data:b.foto}));
-   dia=b.fecha;mes=new Date(dia+'T12:00');borrador=null;formularios.clear();avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
- return h('div',{className:'card'},b.error&&!b.leyendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Algo ha fallado (código: '+b.error.codigo+'). '+b.error.texto),h('div',{className:'row'},b.error.reintentable&&h('button',{type:'button',className:'pri',onclick:()=>procesar(b,b.error.modo)},'Reintentar'),h('button',{type:'button',onclick:()=>{b.error=null;pintar()}},'Escribirlo a mano'))),b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
+   dia=b.fecha;mes=new Date(dia+'T12:00');diaHoy=dia===iso(new Date())?null:dia;confirmadoNuevo=false;borrador=null;formularios.clear();avisar('');await recargar()}catch(e){ok.disabled=false;fallo(e)}}},'Guardar entreno');
+ return h('div',{className:'card'},b.error&&!b.leyendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Algo ha fallado (código: '+b.error.codigo+'). '+b.error.texto),h('div',{className:'row'},b.error.reintentable&&h('button',{type:'button',className:'pri',onclick:()=>procesar(b,b.error.modo)},'Reintentar'),h('button',{type:'button',onclick:()=>{b.error=null;pintar()}},'Escribirlo a mano'))),b.dup&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+bonita(b.fecha)+(delDia(b.fecha).some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+delDia(b.fecha).map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{b.ok=true;b.dup=false;pintar();$('gd')?.click()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{b.dup=false;pintar()}},'No, volver'))),h('h3',{},b.leyendo?'Leyendo la pizarra…':'Revisa el entreno'),b.foto&&h('img',{className:'foto',src:b.foto,alt:'Foto de la pizarra'}),campo('Fecha',f),campo('Título',t),campo('Entreno',x),(verCargas(),cg),editorPartes(b),h('div',{className:'row'},ok,h('button',{onclick:()=>{borrador=null;avisar('');pintar()}},'Cancelar')))}
 function tarjeta(w){
  const hueco=h('div');
  const suyos=resCargado===w.fecha?todas.filter(m=>m.tipo==='dia'&&m.wod===w.id):[],propio=suyos.some(m=>m.uid===yo),mio=suyos.find(m=>m.uid===yo)||suyos.find(m=>miembros(m).includes(yo)),n=new Set(suyos.flatMap(miembros)).size;
  return h('article',{className:'entreno'},pizarra(w),hueco,
-  mio&&h('div',{className:'card mio'},h('span',{className:'mut'},propio?'Tu resultado':'Lo apuntó '+nombreDe(mio.uid)),h('b',{},mio.valor)),
+  mio&&h('div',{className:'card mio'},h('span',{className:'mut'},propio?'Tu resultado':'Lo apuntó '+nombreDe(mio.uid)),h('b',{},mio.valor),modoDe(mio,w)&&h('span',{className:'mut'},modoDe(mio,w)+(mio.rx===false&&mio.pesos?.[yo]?': '+mio.pesos[yo]:''))),
   h('button',{className:'enlace',onclick:()=>irRanking(w.fecha,w.id)},h('span',{},'Ranking del día'),h('span',{className:'mut'},(n?n+(n===1?' atleta':' atletas'):'Ver')+' ›')),
   sugeridos(w),
   h('div',{className:'acciones'},
@@ -94,15 +94,19 @@ function tarjeta(w){
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
 function subir(){return h('div',{className:'row',style:'margin-bottom:12px'},archivo('📷 Subir foto de la pizarra',leerPizarra,'pri'),h('button',{onclick:()=>{borrador={fecha:dia,titulo:'',texto:''};pintar()}},'Escribir a mano'))}
 let anadiendo=false;
-function vHoy(){dia=iso(new Date());const l=delDia(dia);
+/* Hoy también enseña otros días sin cambiar de sección; null es siempre el día actual */
+let diaHoy=null;
+async function verDia(s){diaHoy=s===iso(new Date())?null:s;confirmadoNuevo=false;anadiendo=false;avisar('');pintar();try{await leerDia()}catch(e){return fallo(e)}pintar()}
+function vHoy(){const hoy=iso(new Date());dia=diaHoy||hoy;const l=delDia(dia),esHoy=dia===hoy;
+ const mover=k=>()=>{const d=new Date(dia+'T12:00');d.setDate(d.getDate()+k);verDia(iso(d))};
  const f=new Date(dia+'T12:00'),lunes=new Date(f);lunes.setDate(f.getDate()-(f.getDay()+6)%7);
- return [h('div',{className:'fecha'},h('h2',{},f.toLocaleDateString('es-ES',{weekday:'long'}),h('small',{},f.toLocaleDateString('es-ES',{day:'numeric',month:'long'}))),l.length>0&&!anadiendo&&!confirmadoNuevo&&h('button',{className:'chico',onclick:()=>{anadiendo=true;pintar()}},'+ Entreno')),
-  h('div',{className:'tira'},['L','M','X','J','V','S','D'].map((t,i)=>{const d=new Date(lunes);d.setDate(lunes.getDate()+i);const s=iso(d),hay=delDia(s).length>0,b=h('button',{type:'button',className:hay?'con-wod':'','aria-label':bonita(s)+(hay?', con entreno':''),onclick:()=>{if(s===dia)return;irDia(s)}},h('small',{},t),String(d.getDate()),h('i'));if(s===dia)b.setAttribute('aria-current','date');return b})),
-  !l.length?h('div',{className:'card vacio-hoy'},h('h3',{},'La pizarra está en blanco'),h('p',{className:'mut'},'Sube la foto del entreno de hoy o escríbelo a mano.'),subir()):
+ return [h('div',{className:'fecha'},h('h2',{},f.toLocaleDateString('es-ES',{weekday:'long'}),h('small',{},f.toLocaleDateString('es-ES',{day:'numeric',month:'long'}))),!esHoy&&h('button',{className:'chico',onclick:()=>verDia(hoy)},'Hoy'),h('button',{id:'dia-ant','aria-label':'Día anterior',onclick:mover(-1)},'‹'),h('button',{id:'dia-sig','aria-label':'Día siguiente',onclick:mover(1)},'›')),
+  h('div',{className:'tira'},['L','M','X','J','V','S','D'].map((t,i)=>{const d=new Date(lunes);d.setDate(lunes.getDate()+i);const s=iso(d),hay=delDia(s).length>0,b=h('button',{type:'button',id:'d'+s,className:(hay?'con-wod':'')+(s===hoy?' es-hoy':''),'aria-label':bonita(s)+(hay?', con entreno':''),onclick:()=>{if(s!==dia)verDia(s)}},h('small',{},t),String(d.getDate()),h('i'));if(s===dia)b.setAttribute('aria-current','date');return b})),
+  !l.length?h('div',{className:'card vacio-hoy'},h('h3',{},'La pizarra está en blanco'),h('p',{className:'mut'},'Sube la foto del entreno de '+(esHoy?'hoy':'este día')+' o escríbelo a mano.'),subir()):
   confirmadoNuevo?h('div',{className:'card'},h('h3',{style:'margin-bottom:10px'},'Añadir otro entreno'),subir()):
-  anadiendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de hoy'+(l.some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+l.map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{confirmadoNuevo=true;anadiendo=false;pintar()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{anadiendo=false;pintar()}},'No'))),
-  ...l.map(tarjeta)]}
-function irDia(f){dia=f;mes=new Date(f+'T12:00');irA('cal')}
+  anadiendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+(esHoy?'hoy':'este día')+(l.some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+l.map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{confirmadoNuevo=true;anadiendo=false;pintar()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{anadiendo=false;pintar()}},'No'))),
+  ...l.map(tarjeta),
+  l.length>0&&!anadiendo&&!confirmadoNuevo&&h('div',{className:'acciones'},h('button',{className:'plano',onclick:()=>{anadiendo=true;pintar();scrollTo(0,0)}},'Añadir otro entreno'))]}
 function vCal(){const y=mes.getFullYear(),m=mes.getMonth(),ini=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
  const g=h('div',{className:'cal'},['L','M','X','J','V','S','D'].map(d=>h('b',{},d)),Array.from({length:ini},()=>h('span')),Array.from({length:n},(_,i)=>{const f=iso(new Date(y,m,i+1)),c=delDia(f).length;return h('button',{className:(c?'has ':'')+(f===dia?'sel':''),'aria-label':bonita(f)+(c?', con entreno':''),onclick:async()=>{dia=f;pintar();try{await leerDia()}catch(e){return fallo(e)}pintar()}},String(i+1))}));
  const mover=k=>()=>{mes=new Date(y,m+k,1);pintar()};
@@ -125,11 +129,35 @@ const abiertos=new Set();
 const deQuien=()=>visto||yo;
 function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha));
  const quitar=x=>(x.user_id===yo||me.es_admin)&&(()=>{const b=botonBorrar('✕',async()=>{await q(sb.from('marcas').delete().eq('id',x.id));await recargar()},'','¿Borrar?');b.setAttribute('aria-label','Borrar marca');return b})();
- return [h('h2',{},'RM'),rms.length?rms.map(r=>{const c=porcentajes(Number(r.valor));c.hidden=!abiertos.has(r.id);return h('div',{className:'card'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},r.nombre),h('div',{className:'mut'},bonita(r.fecha))),h('h2',{},enKg(r.valor)),quitar(r)),h('button',{onclick:()=>{c.hidden=!c.hidden;c.hidden?abiertos.delete(r.id):abiertos.add(r.id)}},'Ver porcentajes'),c)}):h('p',{className:'mut'},'Sin RM todavía.')]}
-let nRM='Back squat',vRM='';
+ const porMov=new Map();for(const r of rms)porMov.set(r.nombre,[...(porMov.get(r.nombre)||[]),r]);
+ const alternar=(k,t)=>{const b=h('button',{type:'button',id:'v-'+k,className:'chico',onclick:()=>{abiertos.has(k)?abiertos.delete(k):abiertos.add(k);pintar()}},t);b.setAttribute('aria-expanded',String(abiertos.has(k)));return b};
+ return [h('h2',{},visto?'RM':'Mis marcas'),rms.length?[...porMov].map(([nombre,l])=>{const mejor=l.reduce((a,b)=>Number(b.valor)>Number(a.valor)?b:a),c=porcentajes(Number(mejor.valor)),kp='p|'+nombre,kh='h|'+nombre;c.hidden=!abiertos.has(kp);
+  return h('div',{className:'card marca'},h('div',{className:'row'},h('div',{className:'grow'},h('h3',{},nombre),h('div',{className:'mut'},'Mejor marca, '+conAno(mejor.fecha))),h('b',{className:'kilos'},enKg(mejor.valor))),
+   grafica(nombre,l),
+   h('div',{className:'row'},alternar(kp,'Porcentajes'),alternar(kh,'Historial ('+l.length+')')),c,
+   abiertos.has(kh)&&h('ul',{className:'historial'},l.map(r=>h('li',{},h('span',{className:'grow'},conAno(r.fecha)),h('b',{},enKg(r.valor)),quitar(r)))))}):h('p',{className:'mut'},'Sin RM todavía.')]}
+const conAno=f=>new Date(f+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+/* progreso de un movimiento: la mejor marca de cada día, con el tiempo a escala. El historial es su versión en texto */
+function grafica(nombre,l){const dias=new Map();for(const r of l)dias.set(r.fecha,Math.max(Number(r.valor),dias.get(r.fecha)||0));
+ const p=[...dias].map(([f,v])=>({f,v,t:new Date(f+'T12:00').getTime()})).sort((a,b)=>a.t-b.t);
+ if(p.length<2)return !visto&&h('p',{className:'mut'},'Apunta otra marca, aunque sea antigua, para ver tu progreso.');
+ const W=320,H=150,izq=38,der=16,arr=22,aba=24,vs=p.map(x=>x.v),min=Math.min(...vs),max=Math.max(...vs),paso=[1,2,2.5,5,10,20,25,50,100].find(s=>Math.ceil(max/s)-Math.floor(min/s)<=3)||200;
+ let y0=Math.floor(min/paso)*paso,y1=Math.ceil(max/paso)*paso;if(y0===y1){y0-=paso;y1+=paso}
+ const x=t=>izq+(t-p[0].t)/(p.at(-1).t-p[0].t)*(W-izq-der),y=v=>arr+(y1-v)/(y1-y0)*(H-arr-aba),n=v=>v.toLocaleString('es-ES'),fin=p.at(-1),dif=fin.v-p[0].v;
+ let s='';for(let v=y0;v<=y1+1e-9;v+=paso)s+=`<line class="rej" x1="${izq}" x2="${W-der}" y1="${y(v)}" y2="${y(v)}"/><text x="${izq-7}" y="${y(v)+4}" text-anchor="end">${n(v)}</text>`;
+ s+=`<text x="${izq}" y="${H-5}">${conAno(p[0].f)}</text><text x="${W-der}" y="${H-5}" text-anchor="end">${conAno(fin.f)}</text><line class="guia" y1="${arr}" y2="${H-aba}" x1="0" x2="0" visibility="hidden"/><polyline points="${p.map(q=>x(q.t)+','+y(q.v)).join(' ')}"/>`+p.map(q=>`<circle cx="${x(q.t)}" cy="${y(q.v)}" r="5"/>`).join('');
+ const resumen=(dif>0?'+'+enKg(dif):dif<0?'−'+enKg(-dif):'Sin cambios')+' desde '+conAno(p[0].f),lectura=h('p',{className:'lectura'},resumen);
+ const caja=h('div',{className:'grafica',role:'img','aria-label':'Progreso en '+nombre+': de '+enKg(p[0].v)+' a '+enKg(fin.v)+'. '+resumen,innerHTML:`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`});
+ const elegir=e=>{const r=caja.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W;let i=0;p.forEach((q,j)=>{if(Math.abs(x(q.t)-px)<Math.abs(x(p[i].t)-px))i=j});
+  lectura.textContent=conAno(p[i].f)+': '+enKg(p[i].v);const g=caja.querySelector('.guia');g.setAttribute('x1',x(p[i].t));g.setAttribute('x2',x(p[i].t));g.setAttribute('visibility','visible');caja.querySelectorAll('circle').forEach((c,j)=>c.setAttribute('r',j===i?7:5))};
+ caja.onpointermove=elegir;caja.onpointerdown=elegir;
+ caja.onpointerleave=e=>{if(e.pointerType!=='mouse')return;lectura.textContent=resumen;caja.querySelector('.guia').setAttribute('visibility','hidden');caja.querySelectorAll('circle').forEach(c=>c.setAttribute('r',5))};
+ return h('div',{},lectura,caja)}
+let nRM='Back squat',vRM='',fRM='';
 function vRMs(){const s=h('select',{id:'mv',onchange:()=>nRM=s.value},['Back squat','Front squat','Overhead squat','Deadlift','Clean','Clean & jerk','Snatch','Strict press','Push press','Bench press','Thruster'].map(m=>h('option',{value:m,selected:m===nRM},m)));
  const k=h('input',{id:'kg',type:'number',min:1,step:'0.5',inputMode:'decimal',value:vRM,oninput:()=>vRM=k.value});
- return [h('div',{className:'card'},h('h3',{},'Nuevo RM'),campo('Movimiento',s),campo('Peso en kg',k),h('button',{className:'pri',onclick:()=>{const v=Number(vRM);if(!(v>0&&v<600))return avisar('Escribe un peso en kg.');vRM='';hacer(sb.from('marcas').insert({tipo:'rm',nombre:nRM,valor:String(v),fecha:iso(new Date())}))}},'Guardar RM')),...listaMarcas()]}
+ const hoy=iso(new Date()),f=h('input',{id:'kf',type:'date',max:hoy,value:fRM||hoy,oninput:()=>fRM=f.value});
+ return [h('div',{className:'card'},h('h3',{},'Nuevo RM'),campo('Movimiento',s),h('div',{className:'duo'},campo('Peso en kg',k),campo('Fecha',f)),h('button',{className:'pri ancho',onclick:()=>{const v=Number(vRM),d=f.value;if(!(v>0&&v<600))return avisar('Escribe un peso en kg.');if(!d||d>hoy)return avisar('Pon una fecha que no sea futura.');vRM='';fRM='';hacer(sb.from('marcas').insert({tipo:'rm',nombre:nRM,valor:String(v),fecha:d}),'RM guardado.')}},'Guardar RM')),...listaMarcas()]}
 
 /* ---- box y administración ---- */
 const foto=a=>a.foto&&/^data:image\/jpeg/.test(a.foto)?h('button',{type:'button',className:'ver-foto','aria-label':'Ampliar la foto de '+a.nombre,onclick:()=>ampliar(a)},h('img',{className:'av',src:a.foto,alt:''})):h('div',{className:'av'},(a.nombre||'?')[0].toUpperCase());
@@ -211,11 +239,25 @@ function sugeridos(w){const l=porcentajesDelWod(w.texto);if(!l.length)return fal
  return h('div',{className:'card sugeridos'},h('div',{className:'row'},h('h3',{className:'grow'},'Tus pesos'),con.length>0&&[20,15].map(cambia)),
   con.map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('span',{},x.mov+' ',h('span',{className:'mut'},'al '+x.p+' %')),h('b',{className:'kilos'},k+' kg'),h('div',{className:'lado'},h('span',{className:'mut'},'Por lado '),discos(k)))}),
   faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en Yo › Mis RM para ver tus kilos.'))}
+/* ---- RX y escalado ---- */
+/* pesos prescritos en el texto: «12 deadlift 80/55 kg», «thrusters (43/30)», «clean @ 60 kg» */
+const NUM='\\d+(?:[.,]\\d+)?',CARGA=new RegExp(`\\(?@?\\s*(${NUM}(?:\\s*(?:kg|lb)s?)?(?:\\s*[/-]\\s*${NUM})?)\\s*(kg|lb)s?\\b\\)?|\\((${NUM}\\s*/\\s*${NUM})\\)|@\\s*(${NUM}(?:\\s*/\\s*${NUM})?)(?![\\d.,]*\\s*[%/-])`,'i');
+function cargaDe(linea){const m=CARGA.exec(linea);if(!m)return null;const u=(m[2]||'kg').toLowerCase(),rx=(m[1]||m[3]||m[4]).replace(/\s*(kg|lb)s?/gi,'').replace(/\s+/g,'')+' '+u;
+ const nombre=(linea.slice(0,m.index)+' '+linea.slice(m.index+m[0].length)).replace(/^[\s•*-]*\d+(?:\s*[-–x×+]\s*\d+)*\s*(?:reps?\b|[x×]\s)?/i,'').replace(/[,;:()]/g,' ').replace(/\s+/g,' ').trim().replace(/\s+(a|con|de|@)$/i,'').slice(0,40)||'peso';
+ return{nombre,rx,u,ini:m.index,fin:m.index+m[0].length}}
+function cargasDe(texto){const out=new Map();for(const l of String(texto||'').split('\n')){const c=cargaDe(l);if(c&&!out.has(c.nombre))out.set(c.nombre,c)}return[...out.values()].slice(0,8)}
+const textoRX=l=>l.map(c=>c.nombre+' '+c.rx).join(', ');
+/* lo que usó cada persona se guarda como texto legible: «deadlift 60 kg, wall balls 6 kg, banda verde» */
+function leerPesos(texto,cargas){const v={},otros=[];for(const t of String(texto||'').split(', ')){const i=cargas.findIndex(c=>t.startsWith(c.nombre+' ')&&/^\d+(,\d+)? (kg|lb)$/.test(t.slice(c.nombre.length+1)));if(i>=0)v[i]=parseFloat(t.slice(cargas[i].nombre.length+1).replace(',','.'));else if(t)otros.push(t)}return{v,otros:otros.join(', ')}}
+const escribirPesos=(p,cargas)=>[...cargas.map((c,i)=>Number(p?.v[i])>0&&c.nombre+' '+String(Number(p.v[i])).replace('.',',')+' '+c.u),(p?.otros||'').trim()].filter(Boolean).join(', ').slice(0,300);
+/* antes solo se preguntaba en los WOD con kilos: en los demás, un RX antiguo no dice nada */
+const modoDe=(m,w)=>m.rx===false?'Escalado':m.pesos?.modo==='RX'||partesDe(w).some(p=>p.t==='Peso (kg)')?'RX':'';
 /* ---- resultados y ranking (separados del calendario) ---- */
+let resFiltro='';
 let resDia=iso(new Date()),resWod=null,resParte=0,resCargado=null,entrenoAbierto=false,apuntando=null,panelListo=false;const formularios=new Map();
 const resultadosDe=async f=>(await q(sb.from('marcas').select('*').eq('fecha',f).neq('tipo','rm'))).map(m=>({...m,uid:m.user_id}));
 /* resultados del día que se está mirando */
-const diaVista=()=>tab==='res'?resDia:tab==='cal'?dia:tab==='hoy'?iso(new Date()):null;
+const diaVista=()=>tab==='res'?resDia:tab==='cal'?dia:tab==='hoy'?diaHoy||iso(new Date()):null;
 async function leerDia(){const d=diaVista();if(!d)return;const l=await resultadosDe(d);if(d===diaVista()){todas=l;resCargado=d}}
 const nombreDe=id=>atletas.find(a=>a.id===id)?.nombre||'alguien que ya no está';
 const compas=m=>m.equipo||(m.companero?[m.companero]:[]);
@@ -231,7 +273,8 @@ function estadoParte(v){const s={a:'',b:'',c:'',cap:!!v?.cap};if(!v||v.v==='Hech
  if(v.cap)s.c=String(v.num);else if(v.num==null)s.a=v.v;else if(/^\d+:\d\d$/.test(v.v)){s.a=String(Math.floor(v.num/60));s.b=String(v.num%60)}else if(v.v.includes('+')){s.a=String(Math.floor(v.num/10000));s.b=String(v.num%10000)}else s.a=String(v.num);return s}
 function formulario(w){let f=formularios.get(w.id);if(f)return f;
  const m=todas.find(x=>x.tipo==='dia'&&x.wod===w.id&&miembros(x)[0]===yo);
- f={equipo:m?compas(m).length>0:(w.equipo||1)>1,con:new Set(m?compas(m):[]),rx:m?m.rx!==false:true,val:new Map(),pesos:{...(m?.pesos||{})},mio:m};
+ f={equipo:m?compas(m).length>0:(w.equipo||1)>1,con:new Set(m?compas(m):[]),rx:m?m.rx!==false:true,val:new Map(),pesos:{},mio:m};
+ if(m)for(const id of miembros(m))f.pesos[id]=leerPesos(m.pesos?.[id],cargasDe(w.texto));
  if(m)resDe(m).forEach((v,i)=>{if(v?.per)for(const id in v.per)f.val.set(i+'|'+id,estadoParte(v.per[id]));else if(v)f.val.set(i+'|',estadoParte(v))});
  formularios.set(w.id,f);return f}
 const estado=(f,k)=>{let s=f.val.get(k);if(!s)f.val.set(k,s={a:'',b:'',c:'',cap:false});return s};
@@ -267,7 +310,8 @@ function pintarPanel(){const d=$('panel'),w=me?.aprobado&&apuntando&&entrenos.fi
   ...(panelListo?apuntar(w):[h('div',{className:'p-cuerpo'},h('p',{className:'mut'},'Cargando…'))]));
  if(!d.open)d.showModal();
  d.querySelector('.p-cuerpo').scrollTop=y}
-function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,conPeso=partes.some(p=>p.t==='Peso (kg)');
+function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,cargas=cargasDe(w.texto);
+ const usados=id=>f.pesos[id]||(f.pesos[id]={v:{},otros:''});
  const otros=atletasBox().filter(a=>a.id!==yo);
  const gente=()=>[{id:yo,nombre:'Tú'},...(f.equipo?otros.filter(a=>f.con.has(a.id)):[])];
  const porPersona=p=>p.c&&f.equipo;
@@ -281,7 +325,7 @@ function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,con
    const texto=res.map((v,i)=>v&&((partes.length>1?partes[i].n+': ':'')+(v.per?Object.entries(v.per).map(([id,x])=>nombreDe(id)+' '+x.v).join(', '):v.v))).filter(Boolean).join(' · ').slice(0,400);
    const principal=res.find(v=>v&&!v.per&&v.num!=null);
    guardarBtn.disabled=true;
-   try{await guardarResultado(w,{tipo:'dia',nombre:w.titulo,fecha:w.fecha,wod:w.id,puntua:partes[0].t,res,valor:texto,num:principal?.num??null,cap:!!principal?.cap,rx:conPeso?f.rx:true,equipo:f.equipo?[...f.con]:[],pesos:!conPeso||f.rx?{}:Object.fromEntries(gente().map(a=>[a.id,(f.pesos[a.id]||'').trim().slice(0,80)]).filter(x=>x[1]))},f.mio);formularios.delete(w.id);irRanking(w.fecha,w.id);avisar('Resultado guardado.')}catch(e){guardarBtn.disabled=false;fallo(e)}}},f.mio?'Actualizar mi resultado':'Guardar resultado');
+   try{await guardarResultado(w,{tipo:'dia',nombre:w.titulo,fecha:w.fecha,wod:w.id,puntua:partes[0].t,res,valor:texto,num:principal?.num??null,cap:!!principal?.cap,rx:f.rx,equipo:f.equipo?[...f.con]:[],pesos:f.rx?{modo:'RX'}:Object.fromEntries(gente().map(a=>[a.id,escribirPesos(f.pesos[a.id],cargas)]).filter(x=>x[1]))},f.mio);formularios.delete(w.id);irRanking(w.fecha,w.id);avisar('Resultado guardado.')}catch(e){guardarBtn.disabled=false;fallo(e)}}},f.mio?'Actualizar mi resultado':'Guardar resultado');
  const ajeno=!f.mio&&todas.find(x=>x.tipo==='dia'&&x.wod===w.id&&compas(x).includes(yo));
  return [h('div',{className:'p-cuerpo'},
   ajeno&&h('p',{},'✅ '+nombreDe(miembros(ajeno)[0])+' ya apuntó el resultado de vuestro equipo.'),
@@ -289,29 +333,34 @@ function apuntar(w){const f=formulario(w),partes=partesDe(w),tam=w.equipo||1,con
   f.equipo&&completo&&h('div',{className:'con'},h('span',{className:'grow'},'Con ',h('b',{},[...f.con].map(nombreDe).join(', '))),h('button',{type:'button',onclick:()=>{f.eligiendo=true;pintar()}},'Cambiar')),
   f.equipo&&!completo&&tam>1&&h('p',{className:'mut'},tam===2?'WOD por parejas: elige a tu compañero.':'WOD en equipos de '+tam+': elige a '+(tam-1)+' compañeros.'),
   f.equipo&&!completo&&(otros.length?h('div',{className:'cajones'},otros.map(a=>h('button',{type:'button',id:'cj'+a.id,className:'cajon'+(f.con.has(a.id)?' elegido':''),'aria-pressed':String(f.con.has(a.id)),onclick:()=>elegir(a.id)},cara(a),h('span',{},a.nombre)))):h('p',{className:'mut'},'Todavía no hay más personas registradas.')),
-  conPeso&&h('div',{className:'duo'},opcion('RX',f.rx,()=>{f.rx=true;pintar()},'p-rx'),opcion('Escalado',!f.rx,()=>{f.rx=false;pintar()},'p-esc')),
-  conPeso&&!f.rx&&h('div',{},h('div',{className:'mut'},gente().length>1?'Pesos de cada persona':'Tus pesos'),gente().map(a=>{const i=h('input',{id:'pz'+a.id,maxLength:80,value:f.pesos[a.id]||'',placeholder:'Ej. thruster 30 kg, banda verde',oninput:()=>f.pesos[a.id]=i.value});return h('label',{},a.nombre,i)})),
+  h('div',{className:'duo'},opcion('RX',f.rx,()=>{f.rx=true;pintar()},'p-rx'),opcion('Escalado',!f.rx,()=>{f.rx=false;pintar()},'p-esc')),
+  f.rx&&cargas.length>0&&h('p',{className:'mut'},'Pesos RX: '+textoRX(cargas)+'.'),
+  !f.rx&&gente().map(a=>{const u=usados(a.id),i=h('input',{id:'pz'+a.id,maxLength:80,value:u.otros,placeholder:'Ej. pull ups con banda',oninput:()=>u.otros=i.value});
+   return h('fieldset',{className:'parte'},h('legend',{},a.id===yo?'Lo que usaste':'Lo que usó '+a.nombre),
+    cargas.map((c,j)=>{const k=h('input',{id:'pc-'+j+'-'+a.id,type:'number',inputMode:'decimal',min:0,step:'any',value:u.v[j]??'',placeholder:'–',oninput:()=>u.v[j]=k.value});return h('label',{className:'usado'},h('span',{className:'grow'},c.nombre,h('small',{className:'mut'},'RX '+c.rx)),k,h('span',{className:'mut'},c.u))}),
+    h('label',{},cargas.length?'Otros cambios (opcional)':'Qué cambiaste',i))}),
   partes.map((p,i)=>h('fieldset',{className:'parte'},h('legend',{},p.n||'Parte '+(i+1),p.t?' · '+p.t:''),
     porPersona(p)?gente().map((a,j)=>h('div',{},h('b',{},a.nombre),casillas(f,i+'|'+a.id,p.t,'v'+i+'-'+j))):casillas(f,i+'|',p.t,'v'+i))),
   f.mio&&botonBorrar('Borrar mi resultado',async()=>{await borrarResultado(f.mio);formularios.delete(w.id);apuntando=null;await cargarTablon();avisar('Resultado borrado.')})),
   h('div',{className:'p-pie'},h('p',{id:'p-aviso',className:'p-aviso',role:'status'},avisoPanel),guardarBtn)]}
-function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.length-1),p=partes[i],conPeso=partes.some(x=>x.t==='Peso (kg)');
+function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.length-1),p=partes[i];
  const filas=new Map();
  for(const m of todas.filter(m=>m.tipo==='dia'&&(m.wod?m.wod===w.id:m.fecha===w.fecha&&m.nombre===w.titulo))){const v=resDe(m)[i];if(!v)continue;
   if(v.per)for(const id in v.per)filas.set(id,{ids:[id],v:v.per[id],m});
   else{const ids=miembros(m);filas.set(ids.slice().sort().join('|'),{ids,v,m})}}
- const orden=(x,y)=>(conPeso&&(x.m.rx===false)-(y.m.rx===false))||!!x.v.cap-!!y.v.cap||(x.v.num==null)-(y.v.num==null)||(p.t==='Tiempo'&&!x.v.cap?x.v.num-y.v.num:y.v.num-x.v.num);
+ const orden=(x,y)=>(x.m.rx===false)-(y.m.rx===false)||!!x.v.cap-!!y.v.cap||(x.v.num==null)-(y.v.num==null)||(p.t==='Tiempo'&&!x.v.cap?x.v.num-y.v.num:y.v.num-x.v.num);
  const tabla=(titulo,lista)=>lista.length>0&&[h('h2',{},titulo),lista.sort(orden).map(({ids,v,m},n)=>{const quien=ids.map(id=>atletas.find(a=>a.id===id)).filter(Boolean),puesto=v.num==null?'✓':['🥇','🥈','🥉'][n]||(n+1)+'º';
-   return h('div',{className:'card fila'+(ids.includes(yo)?' yo':'')},h('span',{className:'puesto-n'},puesto),h('div',{className:'caras'},quien.map(foto)),h('div',{className:'grow'},h('b',{},ids.map(nombreDe).join(' + ')),conPeso&&h('div',{className:'mut'},m.rx===false?'Escalado':'RX'),conPeso&&m.rx===false&&ids.filter(id=>m.pesos?.[id]).map(id=>h('div',{className:'mut'},(ids.length>1?nombreDe(id)+': ':'')+m.pesos[id]))),h('b',{className:'valor'},v.v))})];
- const todasFilas=[...filas.values()];
- return [partes.length>1&&h('div',{className:'row',style:'margin-bottom:8px'},partes.map((x,n)=>opcion(x.n||'Parte '+(n+1),n===i,()=>{resParte=n;pintar()}))),
+   return h('div',{className:'card fila'+(ids.includes(yo)?' yo':'')},h('span',{className:'puesto-n'},puesto),h('div',{className:'caras'},quien.map(foto)),h('div',{className:'grow'},h('b',{},ids.map(nombreDe).join(' + ')),modoDe(m,w)&&h('div',{className:'mut'},modoDe(m,w)),m.rx===false&&ids.filter(id=>m.pesos?.[id]).map(id=>h('div',{className:'mut'},(ids.length>1?nombreDe(id)+': ':'')+m.pesos[id]))),h('b',{className:'valor'},v.v))})];
+ const hayDos=[...filas.values()].some(x=>x.m.rx===false)&&[...filas.values()].some(x=>modoDe(x.m,w)==='RX');
+ const todasFilas=[...filas.values()].filter(x=>!hayDos||!resFiltro||modoDe(x.m,w)===resFiltro);
+ return [hayDos&&h('div',{className:'tres filtro'},[['','Todos'],['RX','RX'],['Escalado','Escalado']].map(([k,t])=>opcion(t,resFiltro===k,()=>{resFiltro=k;pintar()},'fl'+k))),partes.length>1&&h('div',{className:'row',style:'margin-bottom:8px'},partes.map((x,n)=>opcion(x.n||'Parte '+(n+1),n===i,()=>{resParte=n;pintar()}))),
   todasFilas.length?[tabla('Individual',todasFilas.filter(x=>x.ids.length===1)),tabla('Equipos',todasFilas.filter(x=>x.ids.length>1))]:h('p',{className:'mut'},'Nadie ha apuntado su resultado todavía. ¡Estrénalo!')]}
 /* el texto se muestra tal cual, separado por sus líneas en blanco; la primera línea corta de cada bloque hace de título */
 const bloquesDe=t=>String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').map(x=>x.trim()).filter(Boolean)).filter(b=>b.length).map(l=>l.length>1&&l[0].length<=48&&/^\p{L}/u.test(l[0])?{cab:l[0],lineas:l.slice(1)}:{cab:'',lineas:l});
 const CORTO={'Tiempo':'tiempo','Rondas + reps':'rondas + reps','Repeticiones':'repeticiones','Peso (kg)':'kilos','Calorías':'calorías','Distancia':'metros','Sin puntuación':'no puntúa'};
 function pizarra(w){const eq=(w.equipo||1)>1,etiquetas=[eq&&EQUIPOS[w.equipo],...(w.partes?.length||w.puntua?partesDe(w).map(p=>(w.partes?.length&&p.n?p.n+': ':'Se puntúa: ')+(CORTO[p.t]||'libre')+(p.c&&eq?', cada uno':'')):[])].filter(Boolean);
  return h('div',{className:'pizarra'},h('h3',{},w.titulo),etiquetas.length>0&&h('div',{className:'puntos'},etiquetas.map(t=>h('span',{},t))),
-  bloquesDe(w.texto).map(b=>h('section',{},b.cab&&h('h4',{},b.cab),b.lineas.map(x=>h('p',{},x)))))}
+  bloquesDe(w.texto).map(b=>h('section',{},b.cab&&h('h4',{},b.cab),b.lineas.map(x=>{const c=cargaDe(x);return c?h('p',{},x.slice(0,c.ini),h('b',{},x.slice(c.ini,c.fin)),x.slice(c.fin)):h('p',{},x)}))))}
 /* editor: formato y partes puntuables del WOD */
 function editorPartes(b){b.partes=b.partes||[];
  const eq=h('select',{id:'eq',onchange:()=>{b.equipo=Number(eq.value);pintar()}},Object.entries(EQUIPOS).map(([k,v])=>h('option',{value:k,selected:(b.equipo||1)===Number(k)},v)));
@@ -339,7 +388,7 @@ function pintarNav(){const n=$('nav'),ver=!!me?.aprobado&&!borrador,p=pendientes
  n.replaceChildren(...(ver?SECCIONES:[]).map(([k,t,svg])=>{const b=h('button',{type:'button',id:'nav-'+k,onclick:()=>irA(k)},h('span',{'aria-hidden':'true',innerHTML:'<svg viewBox="0 0 24 24">'+svg+'</svg>'}),t,k==='yo'&&p>0&&h('span',{className:'globo','aria-label':p+' pendientes de aprobar'},String(p)));
   if(k===tab)b.setAttribute('aria-current','page');return b}))}
 let confirmadoNuevo=false;
-function irA(k){tab=k;yoSec='rm';confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+function irA(k){tab=k;yoSec='rm';diaHoy=null;if(k==='cal')mes=new Date(dia+'T12:00');confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
 const VISTAS={hoy:vHoy,cal:vCal,res:vRanking,tab:vTablon,yo:vYo};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
