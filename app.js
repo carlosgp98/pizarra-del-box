@@ -127,7 +127,7 @@ function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table
  const botones=[20,15].map(b=>h('button',{onclick:()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}},'Barra '+b+' kg'));
  botones.forEach((e,i)=>{const sel=[20,15][i]===barra;e.className=sel?'elegida':'';e.setAttribute('aria-pressed',sel)});
  titulo.textContent='Barra de '+barra+' kg con sus discos';
- cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},h('span',{className:'mut'},p+' %'),h('b',{},k+' kg')),h('td',{},dibujoBarra(k,true)))}));
+ cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},h('span',{className:'pct'},p+' %'),h('b',{},k+' kg')),h('td',{},dibujoBarra(k,true)))}));
  return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
 const enKg=v=>Number(v).toLocaleString('es-ES')+' kg';
 const abiertos=new Set();
@@ -243,7 +243,7 @@ function sugeridos(w){const l=porcentajesDelWod(w.texto);if(!l.length)return fal
  const con=l.filter(x=>rm(x.mov));
  const cambia=b=>{const o=opcion('Barra '+b,barra===b,()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()});o.classList.add('chico');return o};
  return h('div',{className:'card sugeridos'},h('div',{className:'row'},h('h3',{className:'grow'},'Tus pesos'),con.length>0&&[20,15].map(cambia)),
-  con.map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('span',{},x.mov+' ',h('span',{className:'mut'},'al '+x.p+' %')),h('b',{className:'kilos'},k+' kg'),h('div',{className:'lado'},dibujoBarra(k)))}),
+  con.map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('span',{className:'pct'},x.p+' %'),h('span',{className:'grow'},h('b',{},x.mov),h('small',{className:'mut'},'de tu RM, '+enKg(rm(x.mov)))),h('b',{className:'kilos'},k+' kg'),h('div',{className:'lado'},dibujoBarra(k)))}),
   faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en Yo › Mis RM para ver tus kilos.'))}
 /* ---- RX y escalado ---- */
 /* pesos prescritos en el texto: «12 deadlift 80/55 kg», «thrusters (43/30)», «clean @ 60 kg» */
@@ -364,9 +364,11 @@ function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.le
 /* el texto se muestra tal cual, separado por sus líneas en blanco; la primera línea corta de cada bloque hace de título */
 const bloquesDe=t=>String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').map(x=>x.trim()).filter(Boolean)).filter(b=>b.length).map(l=>l.length>1&&l[0].length<=48&&/^\p{L}/u.test(l[0])?{cab:l[0],lineas:l.slice(1)}:{cab:'',lineas:l});
 const CORTO={'Tiempo':'tiempo','Rondas + reps':'rondas + reps','Repeticiones':'repeticiones','Peso (kg)':'kilos','Calorías':'calorías','Distancia':'metros','Sin puntuación':'no puntúa'};
+/* también se resaltan los porcentajes: «5x5 al 75-80%» */
+const porcentajeEn=x=>{const m=/\d{2,3}(?:\s*%?\s*[-\/–]\s*\d{2,3})*\s*%/.exec(x);return m&&{ini:m.index,fin:m.index+m[0].length}};
 function pizarra(w){const eq=(w.equipo||1)>1,etiquetas=[eq&&EQUIPOS[w.equipo],...(w.partes?.length||w.puntua?partesDe(w).map(p=>(w.partes?.length&&p.n?p.n+': ':'Se puntúa: ')+(CORTO[p.t]||'libre')+(p.c&&eq?', cada uno':'')):[])].filter(Boolean);
  return h('div',{className:'pizarra'},h('h3',{},w.titulo),etiquetas.length>0&&h('div',{className:'puntos'},etiquetas.map(t=>h('span',{},t))),
-  bloquesDe(w.texto).map(b=>h('section',{},b.cab&&h('h4',{},b.cab),b.lineas.map(x=>{const c=cargaDe(x);return c?h('p',{},x.slice(0,c.ini),h('b',{},x.slice(c.ini,c.fin)),x.slice(c.fin)):h('p',{},x)}))))}
+  bloquesDe(w.texto).map(b=>h('section',{},b.cab&&h('h4',{},b.cab),b.lineas.map(x=>{const c=cargaDe(x)||porcentajeEn(x);return c?h('p',{},x.slice(0,c.ini),h('b',{},x.slice(c.ini,c.fin)),x.slice(c.fin)):h('p',{},x)}))))}
 /* editor: formato y partes puntuables del WOD */
 function editorPartes(b){b.partes=b.partes||[];
  const eq=h('select',{id:'eq',onchange:()=>{b.equipo=Number(eq.value);pintar()}},Object.entries(EQUIPOS).map(([k,v])=>h('option',{value:k,selected:(b.equipo||1)===Number(k)},v)));

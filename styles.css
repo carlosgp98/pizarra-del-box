@@ -112,8 +112,8 @@ button,.btn{min-height:44px}.btn{display:inline-flex;align-items:center}
 .enlace{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .mio{border-left:5px solid var(--acc)}.mio b{display:block;font:700 22px/1.2 var(--disp)}
 .sugeridos{border-top:1px solid var(--line);margin:0 0 12px;padding-top:14px}.sugeridos .chico{min-height:40px}
-.sug{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 8px;border-top:1px solid var(--line);margin:10px 0 0;padding-top:10px}
-.sug .kilos{font:700 26px/1 var(--disp)}.sug .lado{grid-column:1/-1}
+.sug{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;border-top:1px solid var(--line);margin:10px 0 0;padding-top:12px}.sug .grow b,.sug .grow small{display:block}
+.sug .kilos{font:700 26px/1 var(--disp)}.sug .lado{flex-basis:100%}
 .acciones{display:flex;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
 .vacio-hoy{text-align:center;padding:28px 16px}.vacio-hoy .row{justify-content:center}.vacio-hoy p{margin:6px 0 16px}
 .tb .rotulo.grow{margin:0}details .pizarra{margin:0}
@@ -140,4 +140,7 @@ button,.btn{min-height:44px}.btn{display:inline-flex;align-items:center}
 .barra text{font-family:var(--disp);font-weight:700}
 .barra .plato{stroke:#8b9196;stroke-width:1}
 .barra .eje{fill:#9aa1a6}.barra .manga{fill:#b9bfc3}.barra .tope{fill:#7b8287}
-.detalle td b{display:block;font:700 20px/1.1 var(--disp);white-space:nowrap}.detalle td:first-child{width:62px}.detalle td .barra svg{margin:0 auto}
+.detalle td b{display:block;font:700 20px/1.1 var(--disp);white-space:nowrap}.detalle td:first-child{width:80px}.detalle td .barra svg{margin:0 auto}
+/* porcentaje del RM: lo primero que se lee en cada peso */
+.pct{display:inline-block;flex:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:5px 9px;font:700 24px/1 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap}
+.detalle td .pct{font-size:22px;padding:4px 8px;margin-bottom:5px}
