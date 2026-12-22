@@ -83,7 +83,7 @@ function tarjeta(w){
  const hueco=h('div');
  const suyos=resCargado===w.fecha?todas.filter(m=>m.tipo==='dia'&&m.wod===w.id):[],propio=suyos.some(m=>m.uid===yo),mio=suyos.find(m=>m.uid===yo)||suyos.find(m=>miembros(m).includes(yo)),n=new Set(suyos.flatMap(miembros)).size;
  return h('article',{className:'entreno'},pizarra(w),hueco,
-  mio&&h('div',{className:'card mio'},h('span',{className:'mut'},propio?'Tu resultado':'Lo apuntó '+nombreDe(mio.uid)),h('b',{},mio.valor),modoDe(mio,w)&&h('span',{className:'mut'},modoDe(mio,w)+(mio.rx===false&&mio.pesos?.[yo]?': '+mio.pesos[yo]:''))),
+  mio&&h('div',{className:'card mio'},h('span',{className:'mut'},propio?'Tu resultado':'Lo apuntó '+nombreDe(mio.uid)),h('b',{},conComa(mio.valor)),modoDe(mio,w)&&h('span',{className:'mut'},modoDe(mio,w)+(mio.rx===false&&mio.pesos?.[yo]?': '+mio.pesos[yo]:''))),
   h('button',{className:'enlace',onclick:()=>irRanking(w.fecha,w.id)},h('span',{},'Ranking del día'),h('span',{className:'mut'},(n?n+(n===1?' atleta':' atletas'):'Ver')+' ›')),
   sugeridos(w),
   h('div',{className:'acciones'},
@@ -130,18 +130,19 @@ function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table
  cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},h('span',{className:'pct'},p+' %'),h('b',{},k+' kg')),h('td',{},dibujoBarra(k,true)))}));
  return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
 const enKg=v=>Number(v).toLocaleString('es-ES')+' kg';
+const conComa=v=>String(v??'').replace(/(\d)\.(\d)/g,'$1,$2');
 const abiertos=new Set();
 const deQuien=()=>visto||yo;
 function listaMarcas(){const rms=marcas.filter(x=>x.tipo==='rm').sort((a,b)=>a.nombre.localeCompare(b.nombre)||b.fecha.localeCompare(a.fecha));
  const quitar=x=>(x.user_id===yo||me.es_admin)&&(()=>{const b=botonBorrar('✕',async()=>{await q(sb.from('marcas').delete().eq('id',x.id));await recargar()},'','¿Borrar?');b.setAttribute('aria-label','Borrar marca');return b})();
  const porMov=new Map();for(const r of rms)porMov.set(r.nombre,[...(porMov.get(r.nombre)||[]),r]);
  const alternar=(k,t)=>{const b=h('button',{type:'button',id:'v-'+k,className:'chico',onclick:()=>{abiertos.has(k)?abiertos.delete(k):abiertos.add(k);pintar()}},t);b.setAttribute('aria-expanded',String(abiertos.has(k)));return b};
- return [h('h2',{},visto?'RM':'Mis marcas'),rms.length?[...porMov].map(([nombre,l])=>{const mejor=l.reduce((a,b)=>Number(b.valor)>Number(a.valor)?b:a),c=porcentajes(Number(mejor.valor)),kp='p|'+nombre,kh='h|'+nombre;c.hidden=!abiertos.has(kp);
+ return [visto&&h('h2',{},'RM'),rms.length?[...porMov].map(([nombre,l])=>{const mejor=l.reduce((a,b)=>Number(b.valor)>Number(a.valor)?b:a),c=porcentajes(Number(mejor.valor)),kp='p|'+nombre,kh='h|'+nombre;c.hidden=!abiertos.has(kp);
   const km='m|'+nombre,abierta=abiertos.has(km),cab=alternar(km,'');cab.className='desplegar';cab.append(h('span',{className:'grow'},h('b',{className:'mov'},nombre),h('span',{className:'mut'},'Mejor marca, '+conAno(mejor.fecha))),h('b',{className:'kilos'},enKg(mejor.valor)),h('span',{className:'flecha','aria-hidden':'true'}));
   return h('div',{className:'card marca'},cab,abierta&&h('div',{className:'detalle'},
    grafica(nombre,l),
    h('div',{className:'row'},alternar(kp,'Porcentajes'),alternar(kh,'Historial ('+l.length+')')),c,
-   abiertos.has(kh)&&h('ul',{className:'historial'},l.map(r=>h('li',{},h('span',{className:'grow'},conAno(r.fecha)),h('b',{},enKg(r.valor)),quitar(r))))))}):h('p',{className:'mut'},'Sin RM todavía.')]}
+   abiertos.has(kh)&&h('ul',{className:'historial'},l.map(r=>h('li',{},h('span',{className:'grow'},conAno(r.fecha)),h('b',{},enKg(r.valor)),quitar(r))))))}):h('p',{className:'mut'},visto?'Sin RM todavía.':'Todavía no tienes marcas. Añade la primera y verás aquí tus pesos y tu progreso.')]}
 const conAno=f=>new Date(f+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
 /* progreso de un movimiento: la mejor marca de cada día, con el tiempo a escala. El historial es su versión en texto */
 function grafica(nombre,l){const dias=new Map();for(const r of l)dias.set(r.fecha,Math.max(Number(r.valor),dias.get(r.fecha)||0));
@@ -159,11 +160,12 @@ function grafica(nombre,l){const dias=new Map();for(const r of l)dias.set(r.fech
  caja.onpointermove=elegir;caja.onpointerdown=elegir;
  caja.onpointerleave=e=>{if(e.pointerType!=='mouse')return;lectura.textContent=resumen;caja.querySelector('.guia').setAttribute('visibility','hidden');caja.querySelectorAll('circle').forEach(c=>c.setAttribute('r',5))};
  return h('div',{},lectura,caja)}
-let nRM='Back squat',vRM='',fRM='';
+let nRM='Back squat',vRM='',fRM='',anadeRM=false;
 function vRMs(){const s=h('select',{id:'mv',onchange:()=>nRM=s.value},['Back squat','Front squat','Overhead squat','Deadlift','Clean','Clean & jerk','Snatch','Strict press','Push press','Bench press','Thruster'].map(m=>h('option',{value:m,selected:m===nRM},m)));
  const k=h('input',{id:'kg',type:'number',min:1,step:'0.5',inputMode:'decimal',value:vRM,oninput:()=>vRM=k.value});
  const hoy=iso(new Date()),f=h('input',{id:'kf',type:'date',max:hoy,value:fRM||hoy,oninput:()=>fRM=f.value});
- return [h('div',{className:'card'},h('h3',{},'Nuevo RM'),campo('Movimiento',s),h('div',{className:'duo'},campo('Peso en kg',k),campo('Fecha',f)),h('button',{className:'pri ancho',onclick:()=>{const v=Number(vRM),d=f.value;if(!(v>0&&v<600))return avisar('Escribe un peso en kg.');if(!d||d>hoy)return avisar('Pon una fecha que no sea futura.');vRM='';fRM='';hacer(sb.from('marcas').insert({tipo:'rm',nombre:nRM,valor:String(v),fecha:d}),'RM guardado.')}},'Guardar RM')),...listaMarcas()]}
+ const alta=h('button',{type:'button',id:'rm-alta',className:anadeRM?'':'pri',onclick:()=>{anadeRM=!anadeRM;avisar('');pintar();if(anadeRM)$('mv')?.focus()}},anadeRM?'Cancelar':'Añadir marca');alta.setAttribute('aria-expanded',String(anadeRM));
+ return [h('div',{className:'row titulo'},h('h2',{className:'grow'},'Mis marcas'),alta),anadeRM&&h('div',{className:'card'},h('h3',{},'Nueva marca'),campo('Movimiento',s),h('div',{className:'duo'},campo('Peso en kg',k),campo('Fecha',f)),h('button',{className:'pri ancho',onclick:async()=>{const v=Number(vRM),d=f.value;if(!(v>0&&v<600))return avisar('Escribe un peso en kg.');if(!d||d>hoy)return avisar('Pon una fecha que no sea futura.');try{await q(sb.from('marcas').insert({tipo:'rm',nombre:nRM,valor:String(v),fecha:d}));vRM='';fRM='';anadeRM=false;await recargar();avisar('Marca guardada.')}catch(e){fallo(e)}}},'Guardar marca')),...listaMarcas()]}
 
 /* ---- box y administración ---- */
 const foto=a=>a.foto&&/^data:image\/jpeg/.test(a.foto)?h('button',{type:'button',className:'ver-foto','aria-label':'Ampliar la foto de '+a.nombre,onclick:()=>ampliar(a)},h('img',{className:'av',src:a.foto,alt:''})):h('div',{className:'av'},(a.nombre||'?')[0].toUpperCase());
@@ -302,7 +304,7 @@ function casillas(f,k,t,id){const s=estado(f,k);
  if(t==='Sin puntuación')return h('p',{className:'mut'},'No se puntúa: se apunta como hecho.');
  const i=h('input',{id:id+'a',maxLength:60,value:s.a,placeholder:'Tu resultado',oninput:()=>s.a=i.value});return i}
 /* panel de resultado: carga antes lo que ya hubiera apuntado; al cerrarlo se conserva lo escrito */
-const botonApuntar=(w,principal,mio)=>h('button',{type:'button',id:'bt'+w.id,className:principal?'pri ancho fijo':'ancho',style:'margin-bottom:8px',onclick:()=>abrirPanel(w)},mio?'Editar mi resultado':'Apuntar mi resultado');
+const botonApuntar=(w,principal,mio)=>h('button',{type:'button',id:'bt'+w.id,className:principal?'pri ancho'+(tab==='hoy'?' fijo':''):'ancho',style:'margin-bottom:8px',onclick:()=>abrirPanel(w)},mio?'Editar mi resultado':'Apuntar mi resultado');
 async function abrirPanel(w){avisar('');apuntando=w.id;avisoPanel='';panelListo=formularios.has(w.id);pintar();
  if(panelListo)return;
  try{const l=await resultadosDe(w.fecha);if(apuntando!==w.id)return;todas=l;resCargado=w.fecha;panelListo=true}
@@ -356,7 +358,7 @@ function clasificacion(w){const partes=partesDe(w),i=Math.min(resParte,partes.le
   else{const ids=miembros(m);filas.set(ids.slice().sort().join('|'),{ids,v,m})}}
  const orden=(x,y)=>(x.m.rx===false)-(y.m.rx===false)||!!x.v.cap-!!y.v.cap||(x.v.num==null)-(y.v.num==null)||(p.t==='Tiempo'&&!x.v.cap?x.v.num-y.v.num:y.v.num-x.v.num);
  const tabla=(titulo,lista)=>lista.length>0&&[h('h2',{},titulo),lista.sort(orden).map(({ids,v,m},n)=>{const quien=ids.map(id=>atletas.find(a=>a.id===id)).filter(Boolean),puesto=v.num==null?'✓':['🥇','🥈','🥉'][n]||(n+1)+'º';
-   return h('div',{className:'card fila'+(ids.includes(yo)?' yo':'')},h('span',{className:'puesto-n'},puesto),h('div',{className:'caras'},quien.map(foto)),h('div',{className:'grow'},h('b',{},ids.map(nombreDe).join(' + ')),modoDe(m,w)&&h('div',{className:'mut'},modoDe(m,w)),m.rx===false&&ids.filter(id=>m.pesos?.[id]).map(id=>h('div',{className:'mut'},(ids.length>1?nombreDe(id)+': ':'')+m.pesos[id]))),h('b',{className:'valor'},v.v))})];
+   return h('div',{className:'card fila'+(ids.includes(yo)?' yo':'')},h('span',{className:'puesto-n'},puesto),h('div',{className:'caras'},quien.map(foto)),h('div',{className:'grow'},h('b',{},ids.map(nombreDe).join(' + ')),modoDe(m,w)&&h('div',{className:'mut'},modoDe(m,w)),m.rx===false&&ids.filter(id=>m.pesos?.[id]).map(id=>h('div',{className:'mut'},(ids.length>1?nombreDe(id)+': ':'')+m.pesos[id]))),h('b',{className:'valor'},conComa(v.v)))})];
  const hayDos=[...filas.values()].some(x=>x.m.rx===false)&&[...filas.values()].some(x=>modoDe(x.m,w)==='RX');
  const todasFilas=[...filas.values()].filter(x=>!hayDos||!resFiltro||modoDe(x.m,w)===resFiltro);
  return [hayDos&&h('div',{className:'tres filtro'},[['','Todos'],['RX','RX'],['Escalado','Escalado']].map(([k,t])=>opcion(t,resFiltro===k,()=>{resFiltro=k;pintar()},'fl'+k))),partes.length>1&&h('div',{className:'row',style:'margin-bottom:8px'},partes.map((x,n)=>opcion(x.n||'Parte '+(n+1),n===i,()=>{resParte=n;pintar()}))),
@@ -396,7 +398,7 @@ function pintarNav(){const n=$('nav'),ver=!!me?.aprobado&&!borrador,p=pendientes
  n.replaceChildren(...(ver?SECCIONES:[]).map(([k,t,svg])=>{const b=h('button',{type:'button',id:'nav-'+k,onclick:()=>irA(k)},h('span',{'aria-hidden':'true',innerHTML:'<svg viewBox="0 0 24 24">'+svg+'</svg>'}),t,k==='yo'&&p>0&&h('span',{className:'globo','aria-label':p+' pendientes de aprobar'},String(p)));
   if(k===tab)b.setAttribute('aria-current','page');return b}))}
 let confirmadoNuevo=false;
-function irA(k){tab=k;yoSec='rm';abiertos.clear();diaHoy=null;if(k==='cal')mes=new Date(dia+'T12:00');confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
+function irA(k){tab=k;anadeRM=false;yoSec='rm';abiertos.clear();diaHoy=null;if(k==='cal')mes=new Date(dia+'T12:00');confirmadoNuevo=false;anadiendo=false;semana=0;if(k==='res'){resDia=iso(new Date());resWod=null;resCargado=null;formularios.clear()}borrador=null;apuntando=null;nom=null;visto=null;avisar('');scrollTo(0,0);pintar();recargar()}
 const VISTAS={hoy:vHoy,cal:vCal,res:vRanking,tab:vTablon,yo:vYo};
 function contenido(){
  if(!configurada)return h('div',{className:'card'},'Falta configurar Supabase en config.js. Sigue los pasos del README.');
