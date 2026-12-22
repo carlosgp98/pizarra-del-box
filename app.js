@@ -87,9 +87,9 @@ function tarjeta(w){
   h('button',{className:'enlace',onclick:()=>irRanking(w.fecha,w.id)},h('span',{},'Ranking del día'),h('span',{className:'mut'},(n?n+(n===1?' atleta':' atletas'):'Ver')+' ›')),
   sugeridos(w),
   h('div',{className:'acciones'},
-  w.tiene_foto&&h('button',{className:'plano',onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),
-   h('button',{className:'plano',onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,equipo:w.equipo||1,partes:w.partes?.length?w.partes.map(x=>({...x})):(w.puntua?[{n:'',t:w.puntua,c:false}]:[]),teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
-   me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()},'plano')),
+  w.tiene_foto&&h('button',{className:'chico',onclick:async e=>{e.target.hidden=true;try{const p=await q(sb.from('fotos').select('data').eq('entreno_id',w.id).maybeSingle());if(p&&/^data:image\/jpeg/.test(p.data))hueco.append(h('img',{className:'foto',src:p.data,alt:'Pizarra'}))}catch(err){fallo(err)}}},'Ver foto'),
+   h('button',{className:'chico',onclick:()=>{borrador={id:w.id,fecha:w.fecha,titulo:w.titulo,texto:w.texto,puntua:w.puntua,equipo:w.equipo||1,partes:w.partes?.length?w.partes.map(x=>({...x})):(w.puntua?[{n:'',t:w.puntua,c:false}]:[]),teniaFoto:w.tiene_foto};pintar();scrollTo(0,0)}},'Editar'),
+   me.es_admin&&botonBorrar('Borrar',async()=>{await q(sb.from('entrenos').delete().eq('id',w.id));await recargar()},'chico')),
   botonApuntar(w,!propio,propio))}
 const delDia=f=>entrenos.filter(w=>w.fecha===f);
 function subir(){return h('div',{className:'row',style:'margin-bottom:12px'},archivo('📷 Subir foto de la pizarra',leerPizarra,'pri'),h('button',{onclick:()=>{borrador={fecha:dia,titulo:'',texto:''};pintar()}},'Escribir a mano'))}
@@ -106,7 +106,7 @@ function vHoy(){const hoy=iso(new Date());dia=diaHoy||hoy;const l=delDia(dia),es
   confirmadoNuevo?h('div',{className:'card'},h('h3',{style:'margin-bottom:10px'},'Añadir otro entreno'),subir()):
   anadiendo&&h('div',{className:'card',style:'border:2px solid var(--acc)'},h('p',{},'⚠️ Ya se subió el entreno de '+(esHoy?'hoy':'este día')+(l.some(w=>w.tiene_foto||w.foto)?' (con foto)':'')+': «'+l.map(w=>w.titulo).join('», «')+'». ¿Quieres subir otro de todas formas?'),h('div',{className:'row'},h('button',{type:'button',className:'pri',onclick:()=>{confirmadoNuevo=true;anadiendo=false;pintar()}},'Sí, subir de todas formas'),h('button',{type:'button',onclick:()=>{anadiendo=false;pintar()}},'No'))),
   ...l.map(tarjeta),
-  l.length>0&&!anadiendo&&!confirmadoNuevo&&h('div',{className:'acciones'},h('button',{className:'plano',onclick:()=>{anadiendo=true;pintar();scrollTo(0,0)}},'Añadir otro entreno'))]}
+  l.length>0&&!anadiendo&&!confirmadoNuevo&&h('div',{className:'acciones'},h('button',{className:'chico',onclick:()=>{anadiendo=true;pintar();scrollTo(0,0)}},'Añadir otro entreno'))]}
 function vCal(){const y=mes.getFullYear(),m=mes.getMonth(),ini=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
  const g=h('div',{className:'cal'},['L','M','X','J','V','S','D'].map(d=>h('b',{},d)),Array.from({length:ini},()=>h('span')),Array.from({length:n},(_,i)=>{const f=iso(new Date(y,m,i+1)),c=delDia(f).length;return h('button',{className:(c?'has ':'')+(f===dia?'sel':''),'aria-label':bonita(f)+(c?', con entreno':''),onclick:async()=>{dia=f;pintar();try{await leerDia()}catch(e){return fallo(e)}pintar()}},String(i+1))}));
  const mover=k=>()=>{mes=new Date(y,m+k,1);pintar()};
@@ -123,12 +123,10 @@ function dibujoBarra(kg,compacta){let l=(kg-barra)/2;if(l<0)return h('span',{cla
  let s=`<rect class="eje" x="${manga}" y="${cy-2.5}" width="${centro+10}" height="5"/><rect class="manga" x="1" y="${cy-4.5}" width="${manga}" height="9" rx="2"/><rect class="manga" x="${W-manga-1}" y="${cy-4.5}" width="${manga}" height="9" rx="2"/><rect class="tope" x="${manga}" y="${cy-9}" width="5" height="18" rx="1.5"/><rect class="tope" x="${W-manga-5}" y="${cy-9}" width="5" height="18" rx="1.5"/>`;
  let x=1;for(const[p,fondo,letra,a,al]of lado){const w=a*e,alto=al*e;for(const izq of[W-manga+x-1,manga-x-w+1]){const cx=izq+w/2;s+=`<rect class="plato" x="${izq}" y="${cy-alto/2}" width="${w}" height="${alto}" rx="3" fill="${fondo}"/><text x="${cx}" y="${cy}" fill="${letra}" font-size="${p%1?11*e+1:14*e+1}" text-anchor="middle" dominant-baseline="central"${p%1?` transform="rotate(-90 ${cx} ${cy})"`:''}>${n(p)}</text>`}x+=w+1.5}
  return h('div',{className:'barra',role:'img','aria-label':lado.length?'Barra de '+barra+' kg con '+lado.map(d=>n(d[0])).join(' + ')+' por lado':'Solo la barra de '+barra+' kg',innerHTML:`<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`})}
-function porcentajes(rm){const titulo=h('div',{className:'mut'}),cuerpo=h('table');
- const botones=[20,15].map(b=>h('button',{onclick:()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()}},'Barra '+b+' kg'));
- botones.forEach((e,i)=>{const sel=[20,15][i]===barra;e.className=sel?'elegida':'';e.setAttribute('aria-pressed',sel)});
- titulo.textContent='Barra de '+barra+' kg con sus discos';
- cuerpo.append(...[95,90,85,80,75,70,65,60,55,50].map(p=>{const k=Math.round(rm*p/100);return h('tr',{},h('td',{},h('span',{className:'pct'},p+' %'),h('b',{},k+' kg')),h('td',{},dibujoBarra(k,true)))}));
- return h('div',{hidden:true},h('div',{className:'row',style:'margin:10px 0'},botones),titulo,cuerpo)}
+/* un peso, igual en el entreno y en Mis RM: porcentaje y kilos al mismo tamaño y debajo la barra que los suma */
+const filaPeso=(p,k,compacta)=>h('div',{className:'peso'},h('b',{},p+' %'),h('b',{},k+' kg'),dibujoBarra(k,compacta));
+const elegirBarra=()=>h('div',{className:'row'},[20,15].map(b=>opcion('Barra '+b,barra===b,()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()})));
+const porcentajes=rm=>h('div',{className:'pizarra pesos',hidden:true},elegirBarra(),[95,90,85,80,75,70,65,60,55,50].map(p=>filaPeso(p,Math.round(rm*p/100),true)));
 const enKg=v=>Number(v).toLocaleString('es-ES')+' kg';
 const conComa=v=>String(v??'').replace(/(\d)\.(\d)/g,'$1,$2');
 const abiertos=new Set();
@@ -242,11 +240,10 @@ function porcentajesDelWod(texto){const out=new Map();let mov=null;
 function sugeridos(w){const l=porcentajesDelWod(w.texto);if(!l.length)return false;
  const rm=mov=>Math.max(0,...marcas.filter(x=>x.tipo==='rm'&&x.nombre===mov&&(!x.user_id||x.user_id===yo)).map(x=>Number(x.valor)));
  const faltan=[...new Set(l.filter(x=>!rm(x.mov)).map(x=>x.mov))];
- const con=l.filter(x=>rm(x.mov));
- const cambia=b=>{const o=opcion('Barra '+b,barra===b,()=>{barra=b;try{localStorage.setItem('barra',String(b))}catch(e){}pintar()});o.classList.add('chico');return o};
- return h('div',{className:'card sugeridos'},h('div',{className:'row'},h('h3',{className:'grow'},'Tus pesos'),con.length>0&&[20,15].map(cambia)),
-  con.map(x=>{const k=Math.round(rm(x.mov)*x.p/100);return h('div',{className:'sug'},h('span',{className:'pct'},x.p+' %'),h('span',{className:'grow'},h('b',{},x.mov),h('small',{className:'mut'},'de tu RM, '+enKg(rm(x.mov)))),h('b',{className:'kilos'},k+' kg'),h('div',{className:'lado'},dibujoBarra(k)))}),
-  faltan.length>0&&h('p',{className:'mut'},'Apunta tu RM de '+faltan.join(', ')+' en Yo › Mis RM para ver tus kilos.'))}
+ const movs=[...new Set(l.map(x=>x.mov))].filter(rm);
+ return h('div',{className:'pizarra pesos'},h('div',{className:'row'},h('h3',{className:'grow'},'Tus pesos'),movs.length>0&&elegirBarra()),
+  movs.map(mov=>h('section',{},h('h4',{},mov),h('p',{},'Tu RM: '+enKg(rm(mov))),l.filter(x=>x.mov===mov).map(x=>filaPeso(x.p,Math.round(rm(mov)*x.p/100))))),
+  faltan.length>0&&h('p',{className:'falta'},'Apunta tu RM de '+faltan.join(', ')+' en Yo › Mis RM para ver tus kilos.'))}
 /* ---- RX y escalado ---- */
 /* pesos prescritos en el texto: «12 deadlift 80/55 kg», «thrusters (43/30)», «clean @ 60 kg» */
 const NUM='\\d+(?:[.,]\\d+)?',CARGA=new RegExp(`\\(?@?\\s*(${NUM}(?:\\s*(?:kg|lb)s?)?(?:\\s*[/-]\\s*${NUM})?)\\s*(kg|lb)s?\\b\\)?|\\((${NUM}\\s*/\\s*${NUM})\\)|@\\s*(${NUM}(?:\\s*/\\s*${NUM})?)(?![\\d.,]*\\s*[%/-])`,'i');
